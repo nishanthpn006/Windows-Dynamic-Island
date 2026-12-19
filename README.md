@@ -50,6 +50,8 @@ Point at the pill to expand it. The **Quit** button is inside the expanded view.
 | Path | Contents |
 |---|---|
 | `prototype/IslandPrototype` | WinUI 3 proof of concept |
+| `src/Island.Core` | Platform-independent behaviour (in progress) |
+| `tests/Island.Core.Tests` | Unit tests: `dotnet test --solution Island.slnx` |
 | `docs/ARCHITECTURE.md` | Design and window technique |
 | `docs/ROADMAP.md` | Progress and measurements |
 

@@ -34,4 +34,7 @@ NuGet caches live in `D:\DevCache\nuget` (user environment variables
 dotnet build prototype/IslandPrototype -c Release
 ```
 
+Solution tests: `dotnet test --solution Island.slnx`. So far `Island.slnx` holds
+`Island.Core` and its tests; the prototype opts out of the root build settings.
+
 Diagnostic switches: `--log <file>`, `--selftest`, `--noregion`.

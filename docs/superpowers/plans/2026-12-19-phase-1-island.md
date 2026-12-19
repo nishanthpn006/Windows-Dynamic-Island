@@ -6,7 +6,7 @@
 
 **Architecture:** Decisions live in a Windows-free `Island.Core` (state machine, geometry, spring, settings) and are unit tested. `Island.Platform.Windows` turns Windows events into Core inputs. `Island.App` draws what Core says.
 
-**Tech Stack:** C#, .NET 10 (SDK 10.0.405), WinUI 3 / Windows App SDK 2.7.2 unpackaged, xunit.v3 4.0.4, xunit.runner.visualstudio 4.0.2, Microsoft.NET.Test.Sdk 18.13.0, Microsoft.Extensions.DependencyInjection and Logging (latest 10.0.x).
+**Tech Stack:** C#, .NET 10 (SDK 10.0.405), WinUI 3 / Windows App SDK 2.7.2 unpackaged, xunit.v3 4.0.4 on Microsoft.Testing.Platform (no VSTest packages), Microsoft.Extensions.DependencyInjection and Logging (latest 10.0.x).
 
 **Spec:** `Windows_NotchPixel_Inspired_Master_Specification.md` sections 5, 19, 20, 21, 24; `docs/ARCHITECTURE.md`.
 

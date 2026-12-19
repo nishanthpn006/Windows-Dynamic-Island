@@ -28,8 +28,11 @@ Multiple monitors, DPI or resolution changes, sleep/resume, fullscreen apps,
 Explorer restart, battery saver.
 
 ## Phase 1: island foundation (next)
-- [ ] Solution layout (App, Core, Platform.Windows, tests)
-- [ ] Core state, layout and spring with unit tests
+Plan: [Phase 1 milestones](superpowers/plans/2026-12-19-phase-1-island.md)
+
+- [x] M1: solution, island state machine and spring (23 unit tests pass)
+- [ ] App and Platform.Windows projects, prototype parity (M2)
+- [ ] Layout geometry with unit tests (M4)
 - [ ] Notch and floating modes; black and graphite themes
 - [ ] Multi-monitor and DPI handling; hide on fullscreen
 - [ ] Settings window, tray icon, persisted settings
