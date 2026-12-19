@@ -2,10 +2,10 @@
 .SYNOPSIS
   Gives the built island a package identity, which Windows requires before it announces notifications.
 .DESCRIPTION
-  Changes two things for the current user only; no administrator rights:
-    1. Adds a self-signed certificate (CN=WindowsDynamicIsland) to Trusted People. Its private key
+  Changes two things, and asks for administrator rights only for the first:
+    1. Adds a self-signed certificate (CN=WindowsDynamicIsland) to this PC's Trusted People. Its private key
        is deleted as soon as the package is signed, so nothing else can be signed with it.
-    2. Registers a package that points at the build folder. No app files are copied.
+    2. Registers a package, for you only, that points at the build folder. No app files are copied.
   Run again after moving the build folder. -Remove undoes both. -PackOnly only builds the unsigned
   package and changes nothing on the machine.
 #>
@@ -18,8 +18,14 @@ $ErrorActionPreference = 'Stop'
 $name = 'WindowsDynamicIsland'
 $subject = "CN=$name"
 
+# Windows only accepts the signer of a package from the machine-wide store, so these two
+# steps, and nothing else, ask for administrator rights.
+function Invoke-CertUtil($arguments) {
+    Start-Process certutil.exe -ArgumentList $arguments -Verb RunAs -Wait -WindowStyle Hidden
+}
+function Get-Trust { Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq $subject }
 function Remove-Trust {
-    Get-ChildItem Cert:\CurrentUser\TrustedPeople | Where-Object Subject -eq $subject | Remove-Item
+    foreach ($trusted in Get-Trust) { Invoke-CertUtil "-delstore TrustedPeople $($trusted.Thumbprint)" }
 }
 
 if ($Remove) {
@@ -65,7 +71,8 @@ try {
     if ($LASTEXITCODE) { throw "signtool failed ($LASTEXITCODE)" }
     $public = Join-Path $work "$name.cer"
     Export-Certificate -Cert $cert -FilePath $public | Out-Null
-    Import-Certificate -FilePath $public -CertStoreLocation Cert:\CurrentUser\TrustedPeople | Out-Null
+    Invoke-CertUtil "-addstore TrustedPeople `"$public`""
+    if (-not (Get-Trust)) { throw 'The certificate was not added to Trusted People.' }
 }
 finally {
     Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
