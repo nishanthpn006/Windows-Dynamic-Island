@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using Island.Core.Animation;
+using Island.Core.Display;
 using Island.Core.Layout;
 using Island.Core.Settings;
 using Island.Core.State;
+using Island.Platform.Windows.Display;
 using Island.Platform.Windows.Input;
 using Island.Platform.Windows.Windowing;
 using Microsoft.Extensions.Logging;
@@ -22,12 +24,14 @@ public sealed partial class IslandWindow : Window
     private readonly IslandController _controller;
     private readonly IslandAnimator _animator = new();
     private readonly GlobalHotkey _hotkey;
+    private readonly DisplayService _displays;
+    private readonly DisplayPlacement _placement = new();
     private readonly Stopwatch _clock = new();
     private IslandSettings _settings;
     private readonly DispatcherQueueTimer _pointerWatch;
     private double _lastFrame, _longestGap;
     private int _frames;
-    private bool _animating;
+    private bool _animating, _shown;
 
     public IslandWindow(ILogger<IslandWindow> logger, SettingsStore store)
     {
@@ -35,7 +39,8 @@ public sealed partial class IslandWindow : Window
         _settings = store.Load();
         InitializeComponent();
         _window = new IslandWindowInterop(this);
-        _window.DisplayChanged += () =>
+        _displays = new DisplayService(_window, DispatcherQueue);
+        _displays.Changed += () =>
         {
             Position();
             UpdateRegion();
@@ -70,6 +75,7 @@ public sealed partial class IslandWindow : Window
         {
             store.Changed -= changed;
             _hotkey.Dispose();
+            _displays.Dispose();
             _pointerWatch.Stop();
             scheduler.Cancel();
             CompositionTarget.Rendering -= OnFrame;
@@ -83,6 +89,7 @@ public sealed partial class IslandWindow : Window
         Position();
         UpdateRegion();
         _window.Show();
+        _shown = true;
         _logger.LogInformation("shown hwnd={Handle} scale={Scale}", _window.Handle, _window.Scale);
     }
 
@@ -91,17 +98,22 @@ public sealed partial class IslandWindow : Window
         _settings = settings;
         Pill.Background = new SolidColorBrush(IslandThemes.Background(settings.Theme));
         Apply();
-        if (_window.Bounds.Width > 0)
+        if (_shown)
+        {
+            Position();
             UpdateRegion();
+        }
         _logger.LogInformation("settings mode={Mode} theme={Theme}", settings.Mode, settings.Theme);
     }
 
     private void Position()
     {
-        var screen = IslandWindowInterop.PrimaryDisplayBounds;
-        int width = (int)Math.Round(IslandLayout.WindowWidth * _window.Scale);
-        int height = (int)Math.Round(IslandLayout.WindowHeight * _window.Scale);
-        _window.SetBounds(new PixelRect(screen.X + (screen.Width - width) / 2, screen.Y, width, height));
+        var target = _placement.Place(
+            _displays.Displays, _settings, IslandLayout.WindowWidth, IslandLayout.WindowHeight);
+        _window.SetBounds(target);
+        // Crossing to a monitor with another scale makes Windows resize the window; put it back.
+        if (_window.Bounds != target)
+            _window.SetBounds(target);
         _logger.LogInformation("positioned {Bounds}", _window.Bounds);
     }
 

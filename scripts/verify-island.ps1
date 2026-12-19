@@ -12,7 +12,9 @@ param(
     [int]$FastExits = 10,
     [ValidateSet('Pill', 'Notch')][string]$Mode = 'Pill',
     [ValidateSet('Black', 'Graphite')][string]$Theme = 'Black',
-    [switch]$ReduceMotion
+    [switch]$ReduceMotion,
+    [int]$HorizontalOffset = 0,
+    [string]$MonitorId = ''
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -29,6 +31,7 @@ public static class U {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, IntPtr e);
   [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint p, out RECT r, uint w);
@@ -72,7 +75,9 @@ $data = Join-Path $OutDir 'data'
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 $log = Join-Path $data 'logs\island.log'
 New-Item -ItemType Directory -Force $data | Out-Null
-Set-Content (Join-Path $data 'settings.json') "{ `"Mode`": `"$Mode`", `"Theme`": `"$Theme`", `"ReduceMotion`": $("$ReduceMotion".ToLower()) }" -Encoding utf8
+$settings = @{ Mode = $Mode; Theme = $Theme; ReduceMotion = [bool]$ReduceMotion; HorizontalOffset = $HorizontalOffset }
+if ($MonitorId) { $settings.MonitorId = $MonitorId }
+$settings | ConvertTo-Json | Set-Content (Join-Path $data 'settings.json') -Encoding utf8
 $fill = if ($Theme -eq 'Graphite') { '28,28,30' } else { '0,0,0' }
 $gap = if ($Mode -eq 'Notch') { 0 } else { 8 }
 "--- mode=$Mode theme=$Theme reduceMotion=$ReduceMotion"
@@ -104,7 +109,7 @@ try {
     $r = New-Object U+RECT; [U]::GetWindowRect($h, [ref]$r) | Out-Null
     $cx = [int](($r.L + $r.R) / 2)
     function Px($dip) { [int][math]::Round($dip * $scale) }
-    Assert-That 'centred at the top' (($r.T -eq 0) -and [math]::Abs($cx - $screen.Width / 2) -le 1) "($($r.L),$($r.T) at scale $scale)"
+    Assert-That 'placed at the top, offset from centre as set' (($r.T -eq 0) -and [math]::Abs($cx - $screen.Width / 2 - $HorizontalOffset * $scale) -le 1) "($($r.L),$($r.T) at scale $scale)"
     Assert-That 'did not take focus' ([U]::GetForegroundWindow() -ne $h)
 
     $bmp = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
@@ -170,6 +175,14 @@ try {
     Move-Pointer $cx (Px 26); Wait-Pumping 700
     Assert-That 'hover still works after keyboard use' ((Get-LastState) -in 'Expanded', 'ClosePending') "($(Get-LastState))"
     [U]::SetCursorPos($away[0], $away[1]) | Out-Null; Wait-Pumping 1200
+
+    # Stand-ins for a resolution change and a resume; bursts must be handled once.
+    foreach ($case in @(@('display change', 0x7E, 32), @('resume', 0x218, 0x12))) {
+        $placed = Get-Count 'positioned '
+        foreach ($i in 1..3) { [U]::PostMessage($h, $case[1], [IntPtr]$case[2], [IntPtr]::Zero) | Out-Null }
+        Wait-Pumping 800
+        Assert-That "repositions once after a $($case[0])" ((Get-Count 'positioned ') -eq $placed + 1) "($((Get-Count 'positioned ') - $placed))"
+    }
 
     $second = Start-Process $Exe -ArgumentList $appArgs -PassThru
     $exited = $second.WaitForExit(15000)

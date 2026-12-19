@@ -39,6 +39,9 @@ Plan: [Phase 1 milestones](superpowers/plans/2026-12-19-phase-1-island.md)
 - [x] M5: content fades around the shape change, reduced motion, click to pin,
   Esc, Ctrl+Alt+I (66 unit tests; first opening's longest frame gap 8-10 ms).
   Not checked by hand: turning Windows' animation setting off
+- [x] M6: monitor choice, offsets, scaling and resume (76 unit tests; display
+  and resume messages simulated). Untested on real hardware: a second monitor,
+  changing scale or resolution, sleep and resume
 
 M2 measurements: idle CPU 0 ms over 30 s; 53-78 MB private working set
 (prototype: 44 MB); about 440 ms per transition. The first expansion after a
@@ -47,6 +50,6 @@ cold launch can still stall (91 ms seen), which M5 addresses.
 Fixed during M2: quitting while expanded crashed in `CoreMessagingXP.dll`
 (0xC000027B) or hung in 5 of 8 tries. Stopping timers and animation when the
 window closes gave 0 bad exits in 16.
-- [ ] Multi-monitor and DPI handling; hide on fullscreen
+- [ ] Hide on fullscreen (M7)
 - [ ] Settings window, tray icon, persisted settings
 - [x] Keyboard access and reduced-motion support

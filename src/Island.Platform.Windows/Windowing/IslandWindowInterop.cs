@@ -20,7 +20,7 @@ public sealed class IslandWindowInterop : IIslandWindow
     private readonly nint _hwnd;
     private readonly Native.SubclassProc _subclassProc; // held so the GC keeps the callback alive
 
-    /// <summary>Raised when the display arrangement or DPI changes.</summary>
+    /// <summary>Raised when the display arrangement or DPI changes, or the machine resumes.</summary>
     public event Action? DisplayChanged;
 
     public IslandWindowInterop(Window window)
@@ -37,15 +37,6 @@ public sealed class IslandWindowInterop : IIslandWindow
     public PixelRect Bounds => new(
         _window.AppWindow.Position.X, _window.AppWindow.Position.Y,
         _window.AppWindow.Size.Width, _window.AppWindow.Size.Height);
-
-    public static PixelRect PrimaryDisplayBounds
-    {
-        get
-        {
-            var screen = DisplayArea.Primary.OuterBounds;
-            return new PixelRect(screen.X, screen.Y, screen.Width, screen.Height);
-        }
-    }
 
     public static (int X, int Y)? CursorPosition =>
         Native.GetCursorPos(out var point) ? (point.X, point.Y) : null;
@@ -148,6 +139,10 @@ public sealed class IslandWindowInterop : IIslandWindow
                 return 1;
             case Native.WM_DISPLAYCHANGE:
             case Native.WM_DPICHANGED:
+                _window.DispatcherQueue.TryEnqueue(() => DisplayChanged?.Invoke());
+                break;
+            case Native.WM_POWERBROADCAST
+                when wParam is Native.PBT_APMRESUMEAUTOMATIC or Native.PBT_APMRESUMESUSPEND:
                 _window.DispatcherQueue.TryEnqueue(() => DisplayChanged?.Invoke());
                 break;
         }
