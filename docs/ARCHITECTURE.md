@@ -29,6 +29,9 @@ The Win32 / Windows Composition fallback was not needed.
 Anything that runs on a timer or per frame must stop when its window closes;
 a late tick crashes the process on exit.
 
+`scripts/verify-island.ps1 -Mode Notch -Theme Graphite` checks a combination.
+The real mouse must be left alone while it runs.
+
 While the island is open, the pointer position is checked every 250 ms because
 XAML can miss the exit event. Nothing runs while it is collapsed.
 

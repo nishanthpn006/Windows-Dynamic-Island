@@ -1,4 +1,5 @@
 using Island.Core.Layout;
+using Island.Core.Settings;
 
 namespace Island.Core.Tests;
 
@@ -9,26 +10,37 @@ public class IslandLayoutTests
     [Fact]
     public void Collapsed_and_expanded_shapes_have_the_specified_sizes()
     {
-        Assert.Equal(new PillShape(200, 36, 8, 18, 18), IslandLayout.Shape(0));
-        Assert.Equal(new PillShape(420, 160, 8, 32, 32), IslandLayout.Shape(1));
+        Assert.Equal(new PillShape(200, 36, 8, 18, 18), IslandLayout.Shape(IslandMode.Pill, 0));
+        Assert.Equal(new PillShape(420, 160, 8, 32, 32), IslandLayout.Shape(IslandMode.Pill, 1));
+    }
+
+    [Fact]
+    public void Notch_hangs_from_the_top_edge_with_square_top_corners()
+    {
+        Assert.Equal(new PillShape(200, 36, 0, 0, 18), IslandLayout.Shape(IslandMode.Notch, 0));
+        Assert.Equal(new PillShape(420, 160, 0, 0, 32), IslandLayout.Shape(IslandMode.Notch, 1));
     }
 
     [Fact]
     public void Shape_never_goes_negative_when_the_spring_undershoots()
     {
-        var shape = IslandLayout.Shape(-0.5);
+        var shape = IslandLayout.Shape(IslandMode.Pill, -0.5);
         Assert.True(shape.Height >= 0 && shape.TopRadius >= 0 && shape.BottomRadius >= 0);
     }
 
     [Theory]
-    [InlineData(1.0)]
-    [InlineData(1.25)]
-    [InlineData(1.5)]
-    [InlineData(2.0)]
-    public void Region_is_window_relative_centred_and_contains_the_shape(double scale)
+    [InlineData(IslandMode.Pill, 1.0)]
+    [InlineData(IslandMode.Pill, 1.25)]
+    [InlineData(IslandMode.Pill, 1.5)]
+    [InlineData(IslandMode.Pill, 2.0)]
+    [InlineData(IslandMode.Notch, 1.0)]
+    [InlineData(IslandMode.Notch, 1.25)]
+    [InlineData(IslandMode.Notch, 1.5)]
+    [InlineData(IslandMode.Notch, 2.0)]
+    public void Region_is_window_relative_centred_and_contains_the_shape(IslandMode mode, double scale)
     {
         var window = new PixelRect(100, 50, (int)Math.Round(460 * scale), (int)Math.Round(200 * scale));
-        var shape = IslandLayout.Shape(0);
+        var shape = IslandLayout.Shape(mode, 0);
 
         var region = IslandLayout.Region(shape, window, scale);
 
@@ -52,7 +64,7 @@ public class IslandLayoutTests
     [Fact]
     public void Offset_moves_a_window_region_into_screen_coordinates()
     {
-        var region = IslandLayout.Region(IslandLayout.Shape(0), Window, 1.25);
+        var region = IslandLayout.Region(IslandLayout.Shape(IslandMode.Pill, 0), Window, 1.25);
         Assert.True(region.Offset(Window.X, Window.Y).Contains(960, 30));
         Assert.False(region.Offset(Window.X, Window.Y).Contains(960, 500));
     }

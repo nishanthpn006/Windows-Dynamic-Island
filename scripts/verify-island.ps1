@@ -9,7 +9,9 @@
 param(
     [string]$Exe = (Join-Path $PSScriptRoot '..\src\Island.App\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\Island.App.exe'),
     [string]$OutDir = (Join-Path $env:TEMP 'island-verify'),
-    [int]$FastExits = 10
+    [int]$FastExits = 10,
+    [ValidateSet('Pill', 'Notch')][string]$Mode = 'Pill',
+    [ValidateSet('Black', 'Graphite')][string]$Theme = 'Black'
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -60,6 +62,11 @@ New-Item -ItemType Directory -Force $OutDir | Out-Null
 $data = Join-Path $OutDir 'data'
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 $log = Join-Path $data 'logs\island.log'
+New-Item -ItemType Directory -Force $data | Out-Null
+Set-Content (Join-Path $data 'settings.json') "{ `"Mode`": `"$Mode`", `"Theme`": `"$Theme`" }" -Encoding utf8
+$fill = if ($Theme -eq 'Graphite') { '28,28,30' } else { '0,0,0' }
+$gap = if ($Mode -eq 'Notch') { 0 } else { 8 }
+"--- mode=$Mode theme=$Theme"
 $appArgs = @('--data-dir', "`"$data`"")
 
 $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -96,10 +103,18 @@ try {
     $bmp.Save((Join-Path $OutDir 'collapsed.png'))
     $mid = [int]($bmp.Width / 2)
     function Get-Rgb($x, $y) { $c = $bmp.GetPixel($x, $y); "$($c.R),$($c.G),$($c.B)" }
-    Assert-That 'pill is black' ((Get-Rgb $mid (Px 26)) -eq '0,0,0')
-    Assert-That 'gap above pill is transparent' ((Get-Rgb $mid (Px 3)) -eq '255,0,255')
-    Assert-That 'rounded corner is transparent' ((Get-Rgb ($mid - (Px 99)) (Px 9)) -eq '255,0,255')
-    Assert-That 'area under pill is transparent' ((Get-Rgb $mid (Px 49)) -eq '255,0,255')
+    Assert-That 'settings were loaded' ((Get-Log) -match "settings mode=$Mode theme=$Theme")
+    Assert-That 'pill has the theme colour' ((Get-Rgb $mid (Px 26)) -eq $fill) "($(Get-Rgb $mid (Px 26)))"
+    if ($Mode -eq 'Notch') {
+        $seam = @(-90, -45, 0, 45, 90 | Where-Object { (Get-Rgb ($mid + (Px $_)) 0) -ne $fill })
+        Assert-That 'notch touches the top edge with no seam' ($seam.Count -eq 0)
+        Assert-That 'top corner is square' ((Get-Rgb ($mid - (Px 99)) (Px 1)) -eq $fill)
+    } else {
+        Assert-That 'gap above pill is transparent' ((Get-Rgb $mid (Px 3)) -eq '255,0,255')
+        Assert-That 'top corner is rounded' ((Get-Rgb ($mid - (Px 99)) (Px 9)) -eq '255,0,255')
+    }
+    Assert-That 'bottom corner is rounded' ((Get-Rgb ($mid - (Px 99)) (Px ($gap + 35))) -eq '255,0,255')
+    Assert-That 'area under pill is transparent' ((Get-Rgb $mid (Px ($gap + 41))) -eq '255,0,255')
     $bmp.Dispose()
 
     Assert-That 'pill receives the pointer' ((Get-Owner $cx (Px 26)) -eq $app.Id)
@@ -133,7 +148,7 @@ try {
     Assert-That 'taskbar work area unchanged' ((Get-WorkArea) -eq $workArea) "($workArea)"
 
     Move-Pointer $cx (Px 26); Wait-Pumping 900
-    Move-Pointer $cx (Px 107); Wait-Pumping 200
+    Move-Pointer $cx (Px (99 + $gap)); Wait-Pumping 200
     [U]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [U]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
     $gone = $app.WaitForExit(20000)
     Assert-That 'Quit closes the app without crashing' ($gone -and $app.ExitCode -eq 0) $(if ($gone) { '(exit code 0x{0:X})' -f $app.ExitCode } else { '(still running)' })
