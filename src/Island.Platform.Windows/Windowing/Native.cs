@@ -1,0 +1,90 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+
+namespace Island.Platform.Windows.Windowing;
+
+internal static class Native
+{
+    public const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
+    public const long WS_POPUP = 0x80000000, WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000;
+    public const long WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
+    public const long WS_BORDER = 0x00800000, WS_DLGFRAME = 0x00400000, WS_EX_WINDOWEDGE = 0x100;
+    public const uint WM_NCCALCSIZE = 0x83;
+    public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10, SWP_FRAMECHANGED = 0x20;
+    public const uint WM_ERASEBKGND = 0x14, WM_DISPLAYCHANGE = 0x7E, WM_DPICHANGED = 0x2E0;
+    public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWA_BORDER_COLOR = 34;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MARGINS { public int Left, Right, Top, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DWM_BLURBEHIND
+    {
+        public uint Flags;
+        public int Enable;
+        public nint Region;
+        public int TransitionOnMaximized;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DispatcherQueueOptions { public int Size, ThreadType, ApartmentType; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT { public int X, Y; }
+
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT point);
+
+    public delegate nint SubclassProc(nint hwnd, uint msg, nint wParam, nint lParam, nuint id, nuint data);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    public static extern nint GetWindowLongPtr(nint hwnd, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    public static extern nint SetWindowLongPtr(nint hwnd, int index, nint value);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll")] public static extern uint GetDpiForWindow(nint hwnd);
+    [DllImport("user32.dll")] public static extern int SetWindowRgn(nint hwnd, nint region, bool redraw);
+    [DllImport("user32.dll")] public static extern bool GetClientRect(nint hwnd, out RECT rect);
+    [DllImport("user32.dll")] public static extern int FillRect(nint hdc, ref RECT rect, nint brush);
+    [DllImport("gdi32.dll")] public static extern nint GetStockObject(int index);
+    [DllImport("gdi32.dll")] public static extern nint CreateRectRgn(int left, int top, int right, int bottom);
+    [DllImport("gdi32.dll")] public static extern bool DeleteObject(nint handle);
+
+    [DllImport("dwmapi.dll")] public static extern int DwmExtendFrameIntoClientArea(nint hwnd, ref MARGINS margins);
+    [DllImport("dwmapi.dll")] public static extern int DwmEnableBlurBehindWindow(nint hwnd, ref DWM_BLURBEHIND blur);
+    [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
+
+    [DllImport("comctl32.dll")]
+    public static extern bool SetWindowSubclass(nint hwnd, SubclassProc proc, nuint id, nuint data);
+
+    [DllImport("comctl32.dll")]
+    public static extern nint DefSubclassProc(nint hwnd, uint msg, nint wParam, nint lParam);
+
+    [DllImport("coremessaging.dll")]
+    private static extern int CreateDispatcherQueueController(DispatcherQueueOptions options, out nint controller);
+
+    private static nint _queueController;
+
+    /// <summary>global::Windows.UI.Composition needs a system DispatcherQueue on the UI thread.</summary>
+    public static void EnsureSystemDispatcherQueue()
+    {
+        if (_queueController != 0 || global::Windows.System.DispatcherQueue.GetForCurrentThread() is not null)
+            return;
+
+        var options = new DispatcherQueueOptions
+        {
+            Size = Marshal.SizeOf<DispatcherQueueOptions>(),
+            ThreadType = 2,    // DQTYPE_THREAD_CURRENT
+            ApartmentType = 0, // DQTAT_COM_NONE
+        };
+        int hr = CreateDispatcherQueueController(options, out _queueController);
+        if (hr < 0)
+            throw new Win32Exception(hr, "CreateDispatcherQueueController failed");
+    }
+}

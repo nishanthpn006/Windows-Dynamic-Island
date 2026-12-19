@@ -31,8 +31,17 @@ Explorer restart, battery saver.
 Plan: [Phase 1 milestones](superpowers/plans/2026-12-19-phase-1-island.md)
 
 - [x] M1: solution, island state machine and spring (23 unit tests pass)
-- [ ] App and Platform.Windows projects, prototype parity (M2)
-- [ ] Layout geometry with unit tests (M4)
+- [x] M2: the app at prototype parity, with single instance, file log and
+  pointer check (40 unit tests; `scripts/verify-island.ps1` passes all checks)
+- [ ] Modes and themes on the tested layout geometry (M4)
+
+M2 measurements: idle CPU 0 ms over 30 s; 53-78 MB private working set
+(prototype: 44 MB); about 440 ms per transition. The first expansion after a
+cold launch can still stall (91 ms seen), which M5 addresses.
+
+Fixed during M2: quitting while expanded crashed in `CoreMessagingXP.dll`
+(0xC000027B) or hung in 5 of 8 tries. Stopping timers and animation when the
+window closes gave 0 bad exits in 16.
 - [ ] Notch and floating modes; black and graphite themes
 - [ ] Multi-monitor and DPI handling; hide on fullscreen
 - [ ] Settings window, tray icon, persisted settings

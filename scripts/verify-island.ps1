@@ -1,0 +1,151 @@
+<#
+.SYNOPSIS
+  Runs the built island and checks it on the real desktop.
+.DESCRIPTION
+  Takes about two minutes. It moves the mouse pointer and shows a magenta test window at the top of
+  the primary display, so do not use the mouse while it runs. Screenshots are limited to the
+  island's own window area and saved in -OutDir.
+#>
+param(
+    [string]$Exe = (Join-Path $PSScriptRoot '..\src\Island.App\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\Island.App.exe'),
+    [string]$OutDir = (Join-Path $env:TEMP 'island-verify'),
+    [int]$FastExits = 10
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class U {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L,T,R,B; }
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X,Y; }
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, IntPtr e);
+  [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint p, out RECT r, uint w);
+}
+'@
+[U]::SetProcessDPIAware() | Out-Null
+
+$script:failures = 0
+function Assert-That($name, [bool]$ok, $detail = '') {
+    if (-not $ok) { $script:failures++ }
+    '{0}  {1} {2}' -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $name, $detail
+}
+function Wait-Pumping($ms) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($sw.ElapsedMilliseconds -lt $ms) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15 }
+}
+function Get-WorkArea { $r = New-Object U+RECT; [U]::SystemParametersInfo(0x30, 0, [ref]$r, 0) | Out-Null; "$($r.L),$($r.T),$($r.R),$($r.B)" }
+function Get-Log { if (Test-Path $log) { Get-Content $log -Raw } else { '' } }
+function Get-Count($pattern) { ([regex]::Matches((Get-Log), $pattern)).Count }
+function Move-Pointer($x, $y) {
+    [U]::SetCursorPos($x, $y) | Out-Null
+    foreach ($i in 1..6) { [U]::mouse_event(1, $(if ($i % 2) { 3 } else { -3 }), 0, 0, [IntPtr]::Zero); Wait-Pumping 30 }
+}
+function Get-Owner($x, $y) {
+    $pt = New-Object U+POINT; $pt.X = $x; $pt.Y = $y
+    $owner = 0; [U]::GetWindowThreadProcessId([U]::WindowFromPoint($pt), [ref]$owner) | Out-Null
+    $owner
+}
+
+if (-not (Test-Path $Exe)) { throw "Build first: $Exe not found" }
+if (Get-Process Island.App -ErrorAction SilentlyContinue) { throw 'Quit the running island first.' }
+New-Item -ItemType Directory -Force $OutDir | Out-Null
+$data = Join-Path $OutDir 'data'
+Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
+$log = Join-Path $data 'logs\island.log'
+$appArgs = @('--data-dir', "`"$data`"")
+
+$screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+$old = New-Object U+POINT; [U]::GetCursorPos([ref]$old) | Out-Null
+$away = @([int]($screen.Width / 2), [int]($screen.Height / 2))
+$back = New-Object Windows.Forms.Form
+$back.FormBorderStyle = 'None'; $back.StartPosition = 'Manual'; $back.ShowInTaskbar = $false; $back.TopMost = $true
+$back.BackColor = [Drawing.Color]::Magenta
+$back.Bounds = New-Object Drawing.Rectangle ([int](($screen.Width - 900) / 2)), 0, 900, 360
+$app = $null
+try {
+    [U]::SetCursorPos($away[0], $away[1]) | Out-Null
+    $workArea = Get-WorkArea
+    $back.Show(); Wait-Pumping 500
+    $focus = [U]::GetForegroundWindow()
+    $app = Start-Process $Exe -ArgumentList $appArgs -PassThru
+    $null = $app.Handle   # keeps the exit code readable
+
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($sw.ElapsedMilliseconds -lt 20000 -and (Get-Log) -notmatch 'shown hwnd=') { Wait-Pumping 100 }
+    Assert-That 'starts and logs its window' ((Get-Log) -match 'shown hwnd=(\d+)') "($($sw.ElapsedMilliseconds) ms)"
+    $h = [IntPtr][long]$Matches[1]
+    Wait-Pumping 2000
+
+    $scale = [U]::GetDpiForWindow($h) / 96.0
+    $r = New-Object U+RECT; [U]::GetWindowRect($h, [ref]$r) | Out-Null
+    $cx = [int](($r.L + $r.R) / 2)
+    function Px($dip) { [int][math]::Round($dip * $scale) }
+    Assert-That 'centred at the top' (($r.T -eq 0) -and [math]::Abs($cx - $screen.Width / 2) -le 1) "($($r.L),$($r.T) at scale $scale)"
+    Assert-That 'did not take focus' ([U]::GetForegroundWindow() -ne $h)
+
+    $bmp = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+    $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size); $g.Dispose()
+    $bmp.Save((Join-Path $OutDir 'collapsed.png'))
+    $mid = [int]($bmp.Width / 2)
+    function Get-Rgb($x, $y) { $c = $bmp.GetPixel($x, $y); "$($c.R),$($c.G),$($c.B)" }
+    Assert-That 'pill is black' ((Get-Rgb $mid (Px 26)) -eq '0,0,0')
+    Assert-That 'gap above pill is transparent' ((Get-Rgb $mid (Px 3)) -eq '255,0,255')
+    Assert-That 'rounded corner is transparent' ((Get-Rgb ($mid - (Px 99)) (Px 9)) -eq '255,0,255')
+    Assert-That 'area under pill is transparent' ((Get-Rgb $mid (Px 49)) -eq '255,0,255')
+    $bmp.Dispose()
+
+    Assert-That 'pill receives the pointer' ((Get-Owner $cx (Px 26)) -eq $app.Id)
+    Assert-That 'beside the pill passes through' ((Get-Owner ($r.L + 20) (Px 26)) -ne $app.Id)
+    Assert-That 'below the pill passes through' ((Get-Owner $cx (Px 100)) -ne $app.Id)
+
+    $expandedOk = 0; $collapsedOk = 0
+    foreach ($i in 1..$FastExits) {
+        $opened = Get-Count 'expanded=True'; $closed = Get-Count 'expanded=False'
+        Move-Pointer $cx (Px 26); Wait-Pumping 700
+        if ((Get-Count 'expanded=True') -gt $opened) { $expandedOk++ }
+        [U]::SetCursorPos($away[0], $away[1]) | Out-Null   # one jump, no movement afterwards
+        Wait-Pumping 1200
+        if ((Get-Count 'expanded=False') -gt $closed) { $collapsedOk++ }
+    }
+    Assert-That 'hover expands every time' ($expandedOk -eq $FastExits) "($expandedOk/$FastExits)"
+    Assert-That 'a single fast jump away collapses every time' ($collapsedOk -eq $FastExits) "($collapsedOk/$FastExits)"
+
+    $second = Start-Process $Exe -ArgumentList $appArgs -PassThru
+    $exited = $second.WaitForExit(15000)
+    Assert-That 'a second copy exits by itself' ($exited -and -not $app.HasExited)
+    if (-not $exited) { Stop-Process -Id $second.Id }
+
+    Wait-Pumping 3000
+    $app.Refresh(); $before = $app.TotalProcessorTime.TotalMilliseconds
+    Start-Sleep 30
+    $app.Refresh(); $idle = $app.TotalProcessorTime.TotalMilliseconds - $before
+    Assert-That 'idle CPU under 50 ms in 30 s' ($idle -lt 50) "($([math]::Round($idle, 1)) ms)"
+    $private = (Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter "IDProcess=$($app.Id)").WorkingSetPrivate / 1MB
+    "INFO  memory: $([math]::Round($private, 1)) MB private working set, $([math]::Round($app.WorkingSet64 / 1MB, 1)) MB working set"
+    Assert-That 'taskbar work area unchanged' ((Get-WorkArea) -eq $workArea) "($workArea)"
+
+    Move-Pointer $cx (Px 26); Wait-Pumping 900
+    Move-Pointer $cx (Px 107); Wait-Pumping 200
+    [U]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [U]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+    $gone = $app.WaitForExit(20000)
+    Assert-That 'Quit closes the app without crashing' ($gone -and $app.ExitCode -eq 0) $(if ($gone) { '(exit code 0x{0:X})' -f $app.ExitCode } else { '(still running)' })
+}
+finally {
+    if ($app -and -not $app.HasExited) { Stop-Process -Id $app.Id }
+    $back.Close()
+    [U]::SetCursorPos($old.X, $old.Y) | Out-Null
+}
+'--- animations'
+(Get-Log) -split "`r?`n" | Where-Object { $_ -match 'animation to' } | ForEach-Object { $_ -replace '^.*IslandWindow: ', '' } | Select-Object -First 6
+'--- errors in log'
+@((Get-Log) -split "`r?`n" | Where-Object { $_ -match ' (Error|Critical) ' }).Count
+"RESULT: $script:failures failed. Screenshots and log: $OutDir"
+exit $script:failures

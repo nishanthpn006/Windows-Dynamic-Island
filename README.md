@@ -36,11 +36,11 @@ sleep/resume, fullscreen apps and Explorer restarts.
 ## Build and run
 
 ```powershell
-dotnet build prototype/IslandPrototype -c Release
+dotnet build Island.slnx -c Release
 ```
 
 ```powershell
-.\prototype\IslandPrototype\bin\Release\net10.0-windows10.0.26100.0\win-x64\IslandPrototype.exe
+.\src\Island.App\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\Island.App.exe
 ```
 
 Point at the pill to expand it. The **Quit** button is inside the expanded view.
@@ -50,7 +50,10 @@ Point at the pill to expand it. The **Quit** button is inside the expanded view.
 | Path | Contents |
 |---|---|
 | `prototype/IslandPrototype` | WinUI 3 proof of concept |
-| `src/Island.Core` | Platform-independent behaviour (in progress) |
+| `src/Island.App` | The application |
+| `src/Island.Platform.Windows` | Windows integration |
+| `src/Island.Core` | Platform-independent behaviour |
+| `scripts/verify-island.ps1` | Checks the built app on the desktop |
 | `tests/Island.Core.Tests` | Unit tests: `dotnet test --solution Island.slnx` |
 | `docs/ARCHITECTURE.md` | Design and window technique |
 | `docs/ROADMAP.md` | Progress and measurements |

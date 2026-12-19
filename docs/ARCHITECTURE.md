@@ -20,10 +20,20 @@ modified, and Explorer is never restarted. The app registers no appbar.
 
 The Win32 / Windows Composition fallback was not needed.
 
-## Planned layout (not yet created)
-`src/Island.App` (UI), `src/Island.Core` (state, layout, animation, settings; no
-Windows dependencies), `src/Island.Platform.Windows` (window, display, input),
-`tests/Island.Core.Tests`.
+## Solution layout
+- `src/Island.Core`: state machine, controller, layout, spring, log file. No
+  Windows or UI dependencies; covered by `tests/Island.Core.Tests`.
+- `src/Island.Platform.Windows`: window interop, backdrop, single instance.
+- `src/Island.App`: draws what Core decides.
+
+Anything that runs on a timer or per frame must stop when its window closes;
+a late tick crashes the process on exit.
+
+While the island is open, the pointer position is checked every 250 ms because
+XAML can miss the exit event. Nothing runs while it is collapsed.
+
+Data is written under `%LOCALAPPDATA%\WindowsDynamicIsland`; `--data-dir`
+overrides it.
 
 ## Build
 NuGet caches live in `D:\DevCache\nuget` (user environment variables
@@ -34,7 +44,6 @@ NuGet caches live in `D:\DevCache\nuget` (user environment variables
 dotnet build prototype/IslandPrototype -c Release
 ```
 
-Solution tests: `dotnet test --solution Island.slnx`. So far `Island.slnx` holds
-`Island.Core` and its tests; the prototype opts out of the root build settings.
-
-Diagnostic switches: `--log <file>`, `--selftest`, `--noregion`.
+App: `dotnet build Island.slnx -c Release`. Tests:
+`dotnet test --solution Island.slnx`. Desktop checks:
+`scripts/verify-island.ps1`. The prototype opts out of the root build settings.
