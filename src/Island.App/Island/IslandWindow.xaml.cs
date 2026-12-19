@@ -223,7 +223,12 @@ public sealed partial class IslandWindow : Window
 
     private void UpdateRegion() => _window.SetInteractiveRegion(CurrentRegion());
 
-    private void OnPointerOver(object sender, PointerRoutedEventArgs e) => _controller.Send(IslandInput.PointerEntered);
+    // XAML reports a pointer long gone when new content appears where it last saw one, so ask Windows.
+    private void OnPointerOver(object sender, PointerRoutedEventArgs e)
+    {
+        if (PointerInside())
+            _controller.Send(IslandInput.PointerEntered);
+    }
 
     private void OnPointerExited(object sender, PointerRoutedEventArgs e)
     {

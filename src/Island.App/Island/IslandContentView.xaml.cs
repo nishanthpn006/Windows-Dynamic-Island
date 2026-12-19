@@ -91,7 +91,6 @@ public sealed partial class IslandContentView : UserControl
         Details.Opacity = contentOpacity;
         double compact = Math.Clamp(1 - progress * 2, 0, 1);
         Compact.Opacity = compact;
-        Compact.Visibility = compact > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Nothing animates or ticks unless it can be seen.</summary>

@@ -61,3 +61,44 @@ dotnet build prototype/IslandPrototype -c Release
 App: `dotnet build Island.slnx -c Release`. Tests:
 `dotnet test --solution Island.slnx`. Desktop checks:
 `scripts/verify-island.ps1`. The prototype opts out of the root build settings.
+
+## Media
+`MediaSessionService` (Platform) follows
+`GlobalSystemMediaTransportControlsSessionManager` through its events; there is
+no polling. It reads on the UI thread, one read at a time, resubscribes from
+scratch when the session list changes, and takes one delayed second look when
+artwork is missing. Titles and artists are never logged.
+
+`MediaRules.Choose` (Core) prefers playing over paused, then the session already
+shown, then the one Windows calls current.
+
+## Content and priority
+`IslandContentView` lays out exactly one of idle, media or notification, so
+cards cannot overlap. A notification covers media; media returns when the queue
+empties. `Coordinator` (Core) opens the island for a new notification, or for a
+new track if asked to, using the `Peeking` state. A pinned or hovered island is
+never taken over.
+
+Continuous XAML animations cost about a third of a core on a 144 Hz display, so
+the playback bars step on a 150 ms timer, and only while visible.
+
+XAML can report the pointer at a position it left long ago when new content
+appears there, so hover is checked against the real cursor.
+
+## Notifications
+Probed unpackaged on Windows 11 build 26300:
+`UserNotificationListener.GetAccessStatus` returns `Allowed` and
+`GetNotificationsAsync` returns notifications, but subscribing to
+`NotificationChanged` throws `0x80070490`. Microsoft
+[requires the listener capability in the package manifest](https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/notification-listener),
+which needs package identity. Polling an undocumented path was rejected, so the
+app ships `UnavailableNotificationSource`.
+
+Connecting real notifications needs a decision:
+1. **Package with external location** (keeps the unpackaged build layout): a
+   small signed identity package registered next to the app. Signing for
+   personal use means trusting a self-signed certificate on the machine.
+2. **Full MSIX packaging:** changes how the app is built, installed and updated.
+3. **Stay unpackaged:** no real notifications.
+
+Either of the first two only has to supply an `INotificationSource`.

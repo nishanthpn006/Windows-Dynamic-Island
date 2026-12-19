@@ -2,6 +2,8 @@
 .SYNOPSIS
   Runs the built island and checks it on the real desktop.
 .DESCRIPTION
+  Stop any music first: the settings checks can switch media back on, and it then replaces what the
+  script expects to click.
   Takes about two minutes. It moves the mouse pointer and shows a magenta test window at the top of
   the primary display, so do not use the mouse while it runs. Screenshots are limited to the
   island's own window area and saved in -OutDir.

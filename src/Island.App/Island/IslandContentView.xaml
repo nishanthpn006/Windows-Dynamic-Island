@@ -10,7 +10,7 @@
         </Storyboard>
     </UserControl.Resources>
     <Grid>
-        <local:CompactView x:Name="Compact" HorizontalAlignment="Center" VerticalAlignment="Top" />
+        <local:CompactView x:Name="Compact" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" />
         <!-- Always laid out at the expanded size, so opening does not measure it for the first time. -->
         <Grid x:Name="Details" Width="420" Height="160" Opacity="0" IsHitTestVisible="False">
             <Grid x:Name="Panels">

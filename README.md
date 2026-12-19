@@ -3,8 +3,9 @@
 An interactive island at the top centre of the screen for Windows 11. It rests
 as a small black pill and expands when you point at it.
 
-> **Status: Phase 1.** The island and its settings work. There are no media,
-> notification or widget features yet, and no installer or release.
+> **Status: Phase 2.** The island, its settings and media controls work. Windows
+> notifications are not connected yet (see [below](#notifications)), and there is
+> no installer or release.
 
 ## What works today
 
@@ -16,6 +17,9 @@ as a small black pill and expands when you point at it.
 - Repositions when the display arrangement or scaling changes, or on resume
 - Hides while another program is fullscreen on its monitor
 - Tray icon (Settings, Hide/Show, Quit) and a settings window
+- Now Playing for apps that use Windows media controls: artwork, title, artist,
+  progress, play, pause, previous, next and seek
+- A notification card with queueing and dismissal, not yet fed by Windows
 
 Measured on one machine (1920x1080, 125% scaling, 144 Hz): about 440 ms per
 transition, typically 137-147 fps, no measurable idle CPU, and 44 MB private
@@ -23,6 +27,13 @@ working set. Details and limits are in the [roadmap](docs/ROADMAP.md).
 
 **Not yet verified:** multiple monitors, real scaling or resolution changes,
 real sleep/resume, fullscreen apps and Explorer restarts.
+
+## Notifications
+
+Windows only tells an app that a notification arrived if the app has package
+identity, and this one is unpackaged. The card, queue and settings are built and
+tested with made-up notifications; no real Windows notification is shown until
+the app is given an identity. See [Architecture](docs/ARCHITECTURE.md#notifications).
 
 ## Principles
 
@@ -53,7 +64,8 @@ offsets, fullscreen hiding and motion. Changes apply at once and are kept in
 
 Point at the pill to expand it. Click it to pin it open, and click again to
 unpin. **Ctrl+Alt+I** opens or closes it from the keyboard; **Esc** closes it
-while it has the keyboard. The **Quit** button is inside the expanded view.
+while it has the keyboard. **Quit** is in the tray menu, and in the expanded
+view when nothing is playing.
 
 Animations are reduced to a short crossfade when Windows' *Animation effects*
 setting is off, or when `ReduceMotion` is `true` in Settings.
@@ -67,12 +79,13 @@ setting is off, or when `ReduceMotion` is `true` in Settings.
 | `src/Island.Platform.Windows` | Windows integration |
 | `src/Island.Core` | Platform-independent behaviour |
 | `scripts/verify-island.ps1` | Checks the built app on the desktop |
+| `scripts/verify-media.ps1` | Checks media and notification behaviour with `scripts/media-test-player` |
 | `tests/Island.Core.Tests` | Unit tests: `dotnet test --solution Island.slnx` |
 | `docs/ARCHITECTURE.md` | Design and window technique |
 | `docs/ROADMAP.md` | Progress and measurements |
 
-`main` holds the stable prototype baseline. Phase 1 work happens on
-`feature/phase-1-dynamic-island`.
+`main` holds the stable baseline. Phase 2 work happens on
+`feature/phase-2-media-notifications`.
 
 ## Licence
 
