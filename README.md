@@ -14,6 +14,7 @@ as a small black pill and expands when you point at it.
 - Does not take focus on launch or on hover
 - Click to pin, keyboard toggle, and reduced motion
 - Repositions when the display arrangement or scaling changes, or on resume
+- Hides while another program is fullscreen on its monitor
 
 Measured on one machine (1920x1080, 125% scaling, 144 Hz): about 440 ms per
 transition, typically 137-147 fps, no measurable idle CPU, and 44 MB private

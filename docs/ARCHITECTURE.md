@@ -13,6 +13,8 @@ modified, and Explorer is never restarted. The app registers no appbar.
   centre of the chosen (default primary) display. Only the pill inside it animates.
 - Placement: `DisplayPlacement` (Core) picks the monitor and applies offsets;
   `DisplayService` lists monitors and coalesces change and resume messages.
+- Fullscreen: `FullscreenMonitor` uses window events (no timer) and
+  `FullscreenRule` (Core) decides.
 - Transparency: `DwmEnableBlurBehindWindow` with an off-screen region, plus a
   transparent `SystemBackdrop`. `WM_NCCALCSIZE` returns 0 to remove the frame.
 - Click-through: `SetWindowRgn` limits the window to the pill plus 8 DIP, and to

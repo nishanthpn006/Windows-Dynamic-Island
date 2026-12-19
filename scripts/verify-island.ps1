@@ -31,6 +31,7 @@ public static class U {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, IntPtr e);
@@ -182,6 +183,20 @@ try {
         foreach ($i in 1..3) { [U]::PostMessage($h, $case[1], [IntPtr]$case[2], [IntPtr]::Zero) | Out-Null }
         Wait-Pumping 800
         Assert-That "repositions once after a $($case[0])" ((Get-Count 'positioned ') -eq $placed + 1) "($((Get-Count 'positioned ') - $placed))"
+    }
+
+    # A borderless window over the whole monitor hides the island; a maximised ordinary one does not.
+    foreach ($case in @(@('None', $true), @('Sizable', $false))) {
+        $other = New-Object Windows.Forms.Form
+        $other.FormBorderStyle = $case[0]; $other.StartPosition = 'Manual'; $other.Bounds = $screen
+        if ($case[0] -eq 'Sizable') { $other.WindowState = 'Maximized' }
+        $other.Show(); Wait-Pumping 300
+        Move-Pointer $away[0] $away[1]; Invoke-Click; Wait-Pumping 800
+        $visible = [U]::IsWindowVisible($h)
+        $name = if ($case[1]) { 'hides over a fullscreen window' } else { 'stays over a maximised window' }
+        Assert-That $name ($visible -ne $case[1]) "(visible=$visible)"
+        $other.Close(); Wait-Pumping 800
+        Assert-That "is visible after closing it" ([U]::IsWindowVisible($h))
     }
 
     $second = Start-Process $Exe -ArgumentList $appArgs -PassThru

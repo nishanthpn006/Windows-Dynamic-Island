@@ -50,6 +50,8 @@ cold launch can still stall (91 ms seen), which M5 addresses.
 Fixed during M2: quitting while expanded crashed in `CoreMessagingXP.dll`
 (0xC000027B) or hung in 5 of 8 tries. Stopping timers and animation when the
 window closes gave 0 bad exits in 16.
-- [ ] Hide on fullscreen (M7)
+- [x] M7: hides over fullscreen windows (82 unit tests; checked with a test
+  window). Not checked by hand: browser F11, video, games, auto-hide taskbar,
+  Win+D, exclusive fullscreen
 - [ ] Settings window, tray icon, persisted settings
 - [x] Keyboard access and reduced-motion support

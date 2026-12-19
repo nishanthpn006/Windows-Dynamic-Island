@@ -5,6 +5,7 @@ using Island.Core.Layout;
 using Island.Core.Settings;
 using Island.Core.State;
 using Island.Platform.Windows.Display;
+using Island.Platform.Windows.Fullscreen;
 using Island.Platform.Windows.Input;
 using Island.Platform.Windows.Windowing;
 using Microsoft.Extensions.Logging;
@@ -26,6 +27,8 @@ public sealed partial class IslandWindow : Window
     private readonly GlobalHotkey _hotkey;
     private readonly DisplayService _displays;
     private readonly DisplayPlacement _placement = new();
+    private readonly FullscreenMonitor _fullscreen;
+    private bool _suppressed, _hiddenByUser;
     private readonly Stopwatch _clock = new();
     private IslandSettings _settings;
     private readonly DispatcherQueueTimer _pointerWatch;
@@ -44,6 +47,13 @@ public sealed partial class IslandWindow : Window
         {
             Position();
             UpdateRegion();
+            _fullscreen!.Refresh();
+        };
+        _fullscreen = new FullscreenMonitor(() => DisplayPlacement.Choose(_displays.Displays, _settings));
+        _fullscreen.FullscreenChanged += fullscreen =>
+        {
+            _logger.LogInformation("fullscreen={Fullscreen}", fullscreen);
+            UpdateVisibility();
         };
         var scheduler = new DispatcherDelayScheduler(DispatcherQueue);
         _controller = new IslandController(scheduler);
@@ -76,6 +86,7 @@ public sealed partial class IslandWindow : Window
             store.Changed -= changed;
             _hotkey.Dispose();
             _displays.Dispose();
+            _fullscreen.Dispose();
             _pointerWatch.Stop();
             scheduler.Cancel();
             CompositionTarget.Rendering -= OnFrame;
@@ -90,6 +101,7 @@ public sealed partial class IslandWindow : Window
         UpdateRegion();
         _window.Show();
         _shown = true;
+        _fullscreen.Refresh();
         _logger.LogInformation("shown hwnd={Handle} scale={Scale}", _window.Handle, _window.Scale);
     }
 
@@ -102,8 +114,44 @@ public sealed partial class IslandWindow : Window
         {
             Position();
             UpdateRegion();
+            _fullscreen.Refresh();
+            UpdateVisibility();
         }
         _logger.LogInformation("settings mode={Mode} theme={Theme}", settings.Mode, settings.Theme);
+    }
+
+    public bool HiddenByUser => _hiddenByUser;
+
+    /// <summary>The tray's Hide/Show.</summary>
+    public void ToggleHidden()
+    {
+        _hiddenByUser = !_hiddenByUser;
+        UpdateVisibility();
+    }
+
+    private void UpdateVisibility()
+    {
+        bool hide = _hiddenByUser || (_fullscreen.IsFullscreen && _settings.HideInFullscreen);
+        if (hide == _suppressed)
+            return;
+
+        _suppressed = hide;
+        _logger.LogInformation("hidden={Hidden}", hide);
+        if (hide)
+        {
+            _controller.Send(IslandInput.Suppress);
+            // Nobody sees it close, so finish at once and come back collapsed.
+            _animator.SetTarget(false, reducedMotion: true);
+            _animator.Advance(1);
+            Apply();
+            UpdateRegion();
+            _window.Hide();
+        }
+        else
+        {
+            _controller.Send(IslandInput.Restore);
+            _window.Show();
+        }
     }
 
     private void Position()
