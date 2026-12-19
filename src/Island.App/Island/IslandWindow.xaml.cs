@@ -59,6 +59,7 @@ public sealed partial class IslandWindow : Window
             _fullscreen!.Refresh();
         };
         _fullscreen = new FullscreenMonitor(() => DisplayPlacement.Choose(_displays.Displays, _settings));
+        _fullscreen.ForegroundChanged += KeepOnTop;
         _fullscreen.FullscreenChanged += fullscreen =>
         {
             _logger.LogInformation("fullscreen={Fullscreen}", fullscreen);
@@ -201,6 +202,16 @@ public sealed partial class IslandWindow : Window
         Body.SetState(_controller.Expanded, _suppressed, ReducedMotion);
     }
 
+    // Something once left the island behind another window; take the place back whenever it matters.
+    private void KeepOnTop()
+    {
+        if (!_shown || _suppressed)
+            return;
+        if (!_window.IsTopmost)
+            _logger.LogWarning("was no longer topmost; restoring");
+        _window.Raise();
+    }
+
     private bool ReducedMotion => _settings.ReduceMotion || !MotionPreference.AnimationsEnabled;
 
     private void RefreshBody()
@@ -297,7 +308,9 @@ public sealed partial class IslandWindow : Window
         bool reduced = ReducedMotion;
         _animator.SetTarget(expanded, reduced);
         Body.SetState(expanded, _suppressed, reduced);
-        if (!expanded)
+        if (expanded)
+            KeepOnTop();
+        else
             _window.ReturnFocus();
 
         if (!_animating)

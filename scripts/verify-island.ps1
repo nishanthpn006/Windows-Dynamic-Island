@@ -2,8 +2,8 @@
 .SYNOPSIS
   Runs the built island and checks it on the real desktop.
 .DESCRIPTION
-  Stop any music first: the settings checks can switch media back on, and it then replaces what the
-  script expects to click.
+  Stop any music first: between restoring the defaults and switching media off again, it can replace
+  what the script expects to click.
   Takes about two minutes. It moves the mouse pointer and shows a magenta test window at the top of
   the primary display, so do not use the mouse while it runs. Screenshots are limited to the
   island's own window area and saved in -OutDir.
@@ -27,6 +27,8 @@ public static class U {
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X,Y; }
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -67,6 +69,7 @@ function Send-Keys([byte[]]$keys) {
 }
 function Invoke-Click { [U]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [U]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
 function Get-LastState { $m = [regex]::Matches((Get-Log), 'state=(\w+)'); if ($m.Count) { $m[$m.Count - 1].Groups[1].Value } }
+function Test-OnTop { ([U]::GetWindowLong($h, -20) -band 8) -ne 0 }
 function Get-Owner($x, $y) {
     $pt = New-Object U+POINT; $pt.X = $x; $pt.Y = $y
     $owner = 0; [U]::GetWindowThreadProcessId([U]::WindowFromPoint($pt), [ref]$owner) | Out-Null
@@ -80,8 +83,8 @@ $data = Join-Path $OutDir 'data'
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 $log = Join-Path $data 'logs\island.log'
 New-Item -ItemType Directory -Force $data | Out-Null
-# Media is covered by verify-media.ps1; off here so whatever is playing cannot change what these checks see.
-$settings = @{ Mode = $Mode; Theme = $Theme; ReduceMotion = [bool]$ReduceMotion; HorizontalOffset = $HorizontalOffset; MediaEnabled = $false }
+# Media and notifications are covered by verify-media.ps1; off here so nothing real changes what these checks see.
+$settings = @{ Mode = $Mode; Theme = $Theme; ReduceMotion = [bool]$ReduceMotion; HorizontalOffset = $HorizontalOffset; MediaEnabled = $false; NotificationsEnabled = $false }
 if ($MonitorId) { $settings.MonitorId = $MonitorId }
 $settings | ConvertTo-Json | Set-Content (Join-Path $data 'settings.json') -Encoding utf8
 $fill = if ($Theme -eq 'Graphite') { '28,28,30' } else { '0,0,0' }
@@ -117,6 +120,7 @@ try {
     function Px($dip) { [int][math]::Round($dip * $scale) }
     Assert-That 'placed at the top, offset from centre as set' (($r.T -eq 0) -and [math]::Abs($cx - $screen.Width / 2 - $HorizontalOffset * $scale) -le 1) "($($r.L),$($r.T) at scale $scale)"
     Assert-That 'did not take focus' ([U]::GetForegroundWindow() -ne $h)
+    Assert-That 'is topmost after starting' (Test-OnTop)
 
     $bmp = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
     $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size); $g.Dispose()
@@ -200,9 +204,28 @@ try {
         $visible = [U]::IsWindowVisible($h)
         $name = if ($case[1]) { 'hides over a fullscreen window' } else { 'stays over a maximised window' }
         Assert-That $name ($visible -ne $case[1]) "(visible=$visible)"
+        if (-not $case[1]) { Assert-That 'is drawn above the maximised window' ((Get-Owner $cx (Px 26)) -eq $app.Id) }
         $other.Close(); Wait-Pumping 800
         Assert-That "is visible after closing it" ([U]::IsWindowVisible($h))
+        Assert-That 'and still topmost' (Test-OnTop)
     }
+
+    # Switching between ordinary windows, each taking the foreground in turn.
+    $others = foreach ($i in 1..3) { $w = New-Object Windows.Forms.Form; $w.StartPosition = 'Manual'; $w.Bounds = New-Object Drawing.Rectangle 0, 0, $screen.Width, ([int]($screen.Height / 2)); $w.Show(); $w }
+    $covered = 0
+    foreach ($i in 1..9) {
+        $others[$i % 3].Activate(); Wait-Pumping 250
+        if (-not (Test-OnTop) -or (Get-Owner $cx (Px 26)) -ne $app.Id) { $covered++ }
+    }
+    foreach ($w in $others) { $w.Close() }
+    Wait-Pumping 500
+    Assert-That 'stays above windows as they are switched' ($covered -eq 0) "($covered/9 covered)"
+    # Whatever clears the topmost flag, switching windows must bring the island back.
+    [U]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x13) | Out-Null
+    $demoted = -not (Test-OnTop)
+    $next = New-Object Windows.Forms.Form; $next.Show(); $next.Activate(); Wait-Pumping 800
+    Assert-That 'takes its place back after losing it' ($demoted -and (Test-OnTop))
+    $next.Close(); Wait-Pumping 500
 
     # The tray: these post what the shell would send for the icon.
     Assert-That 'adds its tray icon' ((Get-Log) -match 'tray icon added=True')
@@ -238,8 +261,11 @@ try {
     Assert-That 'and applied at once' ([math]::Abs($moved.L - $r.L - (40 - $HorizontalOffset) * $scale) -le 1) "($($r.L) -> $($moved.L))"
     (Find-Control 'Restore').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Wait-Pumping 800
     Assert-That 'restore defaults works' ((Read-Saved).HorizontalOffset -eq 0 -and (Read-Saved).Mode -eq 'Pill')
+    # Defaults switch both back on; a real track or toast would move the Quit button.
+    foreach ($id in 'MediaEnabled', 'NotificationsEnabled') { (Find-Control $id).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait-Pumping 500 }
     $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close(); Wait-Pumping 1000
     Assert-That 'closing settings leaves the island running' ((Get-Count 'settings closed') -eq 1 -and -not $app.HasExited -and [U]::IsWindowVisible($h))
+    Assert-That 'is topmost after the settings window' (Test-OnTop)
     # Restore defaults re-centred the island in pill mode.
     [U]::GetWindowRect($h, [ref]$r) | Out-Null
     $cx = [int](($r.L + $r.R) / 2); $gap = 8

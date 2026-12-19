@@ -18,6 +18,8 @@ public sealed class FullscreenMonitor : IDisposable
 
     public bool IsFullscreen { get; private set; }
     public event Action<bool>? FullscreenChanged;
+    /// <summary>Another window came to the front.</summary>
+    public event Action? ForegroundChanged;
 
     public FullscreenMonitor(Func<DisplayInfo?> islandDisplay)
     {
@@ -65,6 +67,8 @@ public sealed class FullscreenMonitor : IDisposable
         // Location changes are also raised for carets and child controls; only the window itself matters.
         if (type == Native.EVENT_SYSTEM_FOREGROUND || (idObject == 0 && hwnd == Native.GetForegroundWindow()))
             Refresh();
+        if (type == Native.EVENT_SYSTEM_FOREGROUND)
+            ForegroundChanged?.Invoke(); // after Refresh, which may have hidden the island
     }
 
     private static WindowSnapshot Snapshot(nint window)
