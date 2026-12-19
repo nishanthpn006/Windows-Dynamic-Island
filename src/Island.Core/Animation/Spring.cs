@@ -14,6 +14,9 @@ public sealed class Spring
     public double Target { get; set; }
     public bool IsSettled => Value == Target && _velocity == 0;
 
+    /// <summary>Jumps to a value and rests there.</summary>
+    public void Snap(double value) => (Value, Target, _velocity) = (value, value, 0);
+
     public void Advance(double seconds)
     {
         // Clamp so a stalled frame cannot make the spring jump or diverge.

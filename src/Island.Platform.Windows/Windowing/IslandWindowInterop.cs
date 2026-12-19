@@ -50,6 +50,35 @@ public sealed class IslandWindowInterop : IIslandWindow
     public static (int X, int Y)? CursorPosition =>
         Native.GetCursorPos(out var point) ? (point.X, point.Y) : null;
 
+    private nint _previousForeground;
+
+    /// <summary>Lets the window take the keyboard, remembering who had it. Call from a hotkey.</summary>
+    public void TakeFocus()
+    {
+        nint foreground = Native.GetForegroundWindow();
+        if (foreground != _hwnd)
+            _previousForeground = foreground;
+        SetActivatable(true);
+        Native.SetForegroundWindow(_hwnd);
+        _window.Activate();
+    }
+
+    /// <summary>Gives the keyboard back, unless the user has already moved on to something else.</summary>
+    public void ReturnFocus()
+    {
+        if (_previousForeground != 0 && Native.GetForegroundWindow() == _hwnd)
+            Native.SetForegroundWindow(_previousForeground);
+        _previousForeground = 0;
+        SetActivatable(false);
+    }
+
+    private void SetActivatable(bool activatable)
+    {
+        long style = Native.GetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE);
+        style = activatable ? style & ~Native.WS_EX_NOACTIVATE : style | Native.WS_EX_NOACTIVATE;
+        Native.SetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE, (nint)style);
+    }
+
     public void Show() => _window.AppWindow.Show(activateWindow: false);
 
     public void Hide() => _window.AppWindow.Hide();

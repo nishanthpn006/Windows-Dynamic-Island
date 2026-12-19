@@ -11,7 +11,8 @@ param(
     [string]$OutDir = (Join-Path $env:TEMP 'island-verify'),
     [int]$FastExits = 10,
     [ValidateSet('Pill', 'Notch')][string]$Mode = 'Pill',
-    [ValidateSet('Black', 'Graphite')][string]$Theme = 'Black'
+    [ValidateSet('Black', 'Graphite')][string]$Theme = 'Black',
+    [switch]$ReduceMotion
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -28,6 +29,7 @@ public static class U {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, IntPtr e);
   [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint p, out RECT r, uint w);
 }
@@ -50,6 +52,13 @@ function Move-Pointer($x, $y) {
     [U]::SetCursorPos($x, $y) | Out-Null
     foreach ($i in 1..6) { [U]::mouse_event(1, $(if ($i % 2) { 3 } else { -3 }), 0, 0, [IntPtr]::Zero); Wait-Pumping 30 }
 }
+function Send-Keys([byte[]]$keys) {
+    foreach ($k in $keys) { [U]::keybd_event($k, 0, 0, [IntPtr]::Zero) }
+    [array]::Reverse($keys)
+    foreach ($k in $keys) { [U]::keybd_event($k, 0, 2, [IntPtr]::Zero) }
+}
+function Invoke-Click { [U]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [U]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
+function Get-LastState { $m = [regex]::Matches((Get-Log), 'state=(\w+)'); if ($m.Count) { $m[$m.Count - 1].Groups[1].Value } }
 function Get-Owner($x, $y) {
     $pt = New-Object U+POINT; $pt.X = $x; $pt.Y = $y
     $owner = 0; [U]::GetWindowThreadProcessId([U]::WindowFromPoint($pt), [ref]$owner) | Out-Null
@@ -63,10 +72,10 @@ $data = Join-Path $OutDir 'data'
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 $log = Join-Path $data 'logs\island.log'
 New-Item -ItemType Directory -Force $data | Out-Null
-Set-Content (Join-Path $data 'settings.json') "{ `"Mode`": `"$Mode`", `"Theme`": `"$Theme`" }" -Encoding utf8
+Set-Content (Join-Path $data 'settings.json') "{ `"Mode`": `"$Mode`", `"Theme`": `"$Theme`", `"ReduceMotion`": $("$ReduceMotion".ToLower()) }" -Encoding utf8
 $fill = if ($Theme -eq 'Graphite') { '28,28,30' } else { '0,0,0' }
 $gap = if ($Mode -eq 'Notch') { 0 } else { 8 }
-"--- mode=$Mode theme=$Theme"
+"--- mode=$Mode theme=$Theme reduceMotion=$ReduceMotion"
 $appArgs = @('--data-dir', "`"$data`"")
 
 $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -133,6 +142,35 @@ try {
     Assert-That 'hover expands every time' ($expandedOk -eq $FastExits) "($expandedOk/$FastExits)"
     Assert-That 'a single fast jump away collapses every time' ($collapsedOk -eq $FastExits) "($collapsedOk/$FastExits)"
 
+    $gaps = [regex]::Matches((Get-Log), 'animation to 1: .*longest gap ([\d.]+) ms')
+    $first = if ($gaps.Count) { [double]$gaps[0].Groups[1].Value } else { 999 }
+    Assert-That 'first opening has no frame gap over 33 ms' ($first -le 33) "($first ms)"
+
+    Move-Pointer $cx (Px 26); Wait-Pumping 900
+    Move-Pointer $cx (Px (20 + $gap)); Invoke-Click; Wait-Pumping 300
+    [U]::SetCursorPos($away[0], $away[1]) | Out-Null; Wait-Pumping 1200
+    Assert-That 'a click pins the island open' ((Get-LastState) -eq 'Pinned') "($(Get-LastState))"
+    Move-Pointer $cx (Px (20 + $gap)); Invoke-Click; Wait-Pumping 300
+    [U]::SetCursorPos($away[0], $away[1]) | Out-Null; Wait-Pumping 1200
+    Assert-That 'a second click unpins and it closes' ((Get-LastState) -eq 'Collapsed') "($(Get-LastState))"
+
+    # Focus returns to this window below; left topmost it would then cover the island.
+    $back.TopMost = $false; Wait-Pumping 300
+    $keyboardFrom = [U]::GetForegroundWindow()
+    Send-Keys 0x11, 0x12, 0x49; Wait-Pumping 900
+    Assert-That 'Ctrl+Alt+I opens and takes the keyboard' ((Get-LastState) -eq 'Pinned' -and [U]::GetForegroundWindow() -eq $h)
+    Send-Keys 0x09; Wait-Pumping 200
+    Send-Keys 0x1B; Wait-Pumping 900
+    Assert-That 'Esc closes and returns the keyboard' ((Get-LastState) -eq 'Collapsed' -and [U]::GetForegroundWindow() -eq $keyboardFrom)
+    Send-Keys 0x11, 0x12, 0x49; Wait-Pumping 900
+    Send-Keys 0x11, 0x12, 0x49; Wait-Pumping 900
+    Assert-That 'Ctrl+Alt+I closes again' ((Get-LastState) -eq 'Collapsed' -and [U]::GetForegroundWindow() -eq $keyboardFrom)
+    Assert-That 'does not take focus again on hover' ([U]::GetForegroundWindow() -ne $h)
+
+    Move-Pointer $cx (Px 26); Wait-Pumping 700
+    Assert-That 'hover still works after keyboard use' ((Get-LastState) -in 'Expanded', 'ClosePending') "($(Get-LastState))"
+    [U]::SetCursorPos($away[0], $away[1]) | Out-Null; Wait-Pumping 1200
+
     $second = Start-Process $Exe -ArgumentList $appArgs -PassThru
     $exited = $second.WaitForExit(15000)
     Assert-That 'a second copy exits by itself' ($exited -and -not $app.HasExited)
@@ -150,7 +188,10 @@ try {
     Move-Pointer $cx (Px 26); Wait-Pumping 900
     Move-Pointer $cx (Px (99 + $gap)); Wait-Pumping 200
     [U]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [U]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
-    $gone = $app.WaitForExit(20000)
+    # Keep pumping: closing can wait on this script's own test window.
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $app.HasExited -and $sw.ElapsedMilliseconds -lt 20000) { Wait-Pumping 100 }
+    $gone = $app.HasExited
     Assert-That 'Quit closes the app without crashing' ($gone -and $app.ExitCode -eq 0) $(if ($gone) { '(exit code 0x{0:X})' -f $app.ExitCode } else { '(still running)' })
 }
 finally {
