@@ -72,7 +72,7 @@ try {
     $public = Join-Path $work "$name.cer"
     Export-Certificate -Cert $cert -FilePath $public | Out-Null
     Invoke-CertUtil "-addstore TrustedPeople `"$public`""
-    if (-not (Get-Trust)) { throw 'The certificate was not added to Trusted People.' }
+    if ((Get-Trust).Thumbprint -ne $cert.Thumbprint) { Remove-Trust; throw 'The certificate in Trusted People is not the one just made.' }
 }
 finally {
     Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
