@@ -70,7 +70,13 @@ public sealed class IslandWindowInterop : IIslandWindow
         Native.SetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE, (nint)style);
     }
 
-    public void Show() => _window.AppWindow.Show(activateWindow: false);
+    public void Show()
+    {
+        _window.AppWindow.Show(activateWindow: false);
+        // Showing without activating can leave the window under other topmost ones.
+        Native.SetWindowPos(_hwnd, -1 /* HWND_TOPMOST */, 0, 0, 0, 0,
+            Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+    }
 
     public void Hide() => _window.AppWindow.Hide();
 

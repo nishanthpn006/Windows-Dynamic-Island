@@ -1,0 +1,98 @@
+using Island.Core.Display;
+using Island.Core.Settings;
+using Microsoft.Extensions.Logging;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Island.App.Settings;
+
+/// <summary>Edits the settings file. Every change is saved at once; the island applies what is saved.</summary>
+public sealed partial class SettingsWindow : Window
+{
+    private readonly SettingsStore _store;
+    private readonly ILogger _logger;
+    private bool _loading;
+
+    public SettingsWindow(SettingsStore store, IReadOnlyList<DisplayInfo> displays, ILogger logger)
+    {
+        _store = store;
+        _logger = logger;
+        InitializeComponent();
+        AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode;
+
+        double scale = displays.FirstOrDefault(d => d.IsPrimary)?.Scale ?? 1;
+        AppWindow.Resize(new((int)(440 * scale), (int)(720 * scale)));
+
+        Show(store.Load(), displays);
+    }
+
+    private IReadOnlyList<DisplayInfo> _displays = [];
+
+    private sealed record Choice(string Label, string? Id)
+    {
+        public override string ToString() => Label;
+    }
+
+    private void Show(IslandSettings settings, IReadOnlyList<DisplayInfo> displays)
+    {
+        _loading = true;
+        _displays = displays;
+        Mode.ItemsSource = Enum.GetNames<IslandMode>();
+        Mode.SelectedIndex = (int)settings.Mode;
+        Theme.ItemsSource = Enum.GetNames<IslandTheme>();
+        Theme.SelectedIndex = (int)settings.Theme;
+
+        List<Choice> monitors = [new("Primary monitor", null)];
+        monitors.AddRange(displays.Select((d, i) =>
+            new Choice($"Monitor {i + 1} ({d.Bounds.Width} x {d.Bounds.Height})", d.Id)));
+        // Keep an unplugged choice selectable, so opening this window does not forget it.
+        if (settings.MonitorId is { } saved && monitors.All(m => m.Id != saved))
+            monitors.Add(new("Saved monitor (not connected)", saved));
+        Monitor.ItemsSource = monitors;
+        Monitor.SelectedIndex = monitors.FindIndex(m => m.Id == settings.MonitorId);
+
+        HorizontalOffset.Value = settings.HorizontalOffset;
+        VerticalOffset.Value = settings.VerticalOffset;
+        HideInFullscreen.IsOn = settings.HideInFullscreen;
+        ReduceMotion.IsOn = settings.ReduceMotion;
+        _loading = false;
+    }
+
+    private void OnChanged(object sender, RoutedEventArgs e) => Save();
+
+    private void OnNumberChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => Save();
+
+    private void OnRestoreDefaults(object sender, RoutedEventArgs e)
+    {
+        Show(new IslandSettings(), _displays);
+        Save();
+    }
+
+    private void Save()
+    {
+        if (_loading)
+            return;
+
+        // An emptied number box reads as NaN.
+        static int Number(NumberBox box) => double.IsNaN(box.Value) ? 0 : (int)Math.Round(box.Value);
+
+        try
+        {
+            _store.Save(new IslandSettings(
+                Mode: (IslandMode)Mode.SelectedIndex,
+                Theme: (IslandTheme)Theme.SelectedIndex,
+                HorizontalOffset: Number(HorizontalOffset),
+                VerticalOffset: Number(VerticalOffset),
+                MonitorId: (Monitor.SelectedItem as Choice)?.Id,
+                HideInFullscreen: HideInFullscreen.IsOn,
+                ReduceMotion: ReduceMotion.IsOn));
+            Error.Visibility = Visibility.Collapsed;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(ex, "Settings could not be saved");
+            Error.Text = "Settings could not be saved: " + ex.Message;
+            Error.Visibility = Visibility.Visible;
+        }
+    }
+}

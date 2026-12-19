@@ -1,6 +1,8 @@
 using Island.App.Island;
+using Island.App.Settings;
 using Island.Core.Diagnostics;
 using Island.Core.Settings;
+using Island.Platform.Windows.Tray;
 using Island.Platform.Windows.Windowing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -13,6 +15,7 @@ public partial class App : Application
     private SingleInstance? _instance;
     private ServiceProvider? _services;
     private IslandWindow? _window;
+    private SettingsWindow? _settingsWindow;
 
     public App() => InitializeComponent();
 
@@ -37,13 +40,39 @@ public partial class App : Application
         UnhandledException += (_, e) => logger.LogError(e.Exception, "Unhandled exception");
 
         _window = _services.GetRequiredService<IslandWindow>();
+        var tray = new TrayIcon(() => _window.HiddenByUser);
+        tray.SettingsRequested += () => ShowSettings(logger);
+        tray.ToggleRequested += _window.ToggleHidden;
+        tray.QuitRequested += _window.Close;
+        tray.Placed += added => logger.LogInformation("tray icon added={Added}", added);
+
         _window.Closed += (_, _) =>
         {
             logger.LogInformation("closing");
+            tray.Dispose();
+            _settingsWindow?.Close(); // the app ends with its last window
             _services.Dispose();
             _instance.Dispose();
         };
         _window.ShowIsland();
+        tray.Show();
+    }
+
+    /// <summary>At most one settings window; closing it leaves the island running.</summary>
+    private void ShowSettings(ILogger logger)
+    {
+        if (_settingsWindow is null)
+        {
+            _settingsWindow = new SettingsWindow(
+                _services!.GetRequiredService<SettingsStore>(), _window!.Displays, logger);
+            _settingsWindow.Closed += (_, _) =>
+            {
+                _settingsWindow = null;
+                logger.LogInformation("settings closed");
+            };
+            logger.LogInformation("settings opened");
+        }
+        _settingsWindow.Activate();
     }
 
     /// <summary><c>--data-dir</c> redirects everything the app writes, for tests.</summary>

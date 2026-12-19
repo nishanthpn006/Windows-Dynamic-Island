@@ -13,6 +13,8 @@ modified, and Explorer is never restarted. The app registers no appbar.
   centre of the chosen (default primary) display. Only the pill inside it animates.
 - Placement: `DisplayPlacement` (Core) picks the monitor and applies offsets;
   `DisplayService` lists monitors and coalesces change and resume messages.
+- Fullscreen: `FullscreenMonitor` uses window events (no timer) and
+  `FullscreenRule` (Core) decides.
 - Transparency: `DwmEnableBlurBehindWindow` with an off-screen region, plus a
   transparent `SystemBackdrop`. `WM_NCCALCSIZE` returns 0 to remove the frame.
 - Click-through: `SetWindowRgn` limits the window to the pill plus 8 DIP, and to
@@ -28,7 +30,8 @@ The Win32 / Windows Composition fallback was not needed.
 - `src/Island.Core`: state machine, controller, layout, spring, log file. No
   Windows or UI dependencies; covered by `tests/Island.Core.Tests`.
 - `src/Island.Platform.Windows`: window interop, backdrop, single instance.
-- `src/Island.App`: draws what Core decides.
+- `src/Island.App`: draws what Core decides, and the settings window.
+  `TrayIcon` (platform) owns a hidden window, so it hears `TaskbarCreated`.
 
 Anything that runs on a timer or per frame must stop when its window closes;
 a late tick crashes the process on exit.

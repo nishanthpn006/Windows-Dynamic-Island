@@ -17,7 +17,7 @@ param(
     [string]$MonitorId = ''
 )
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class U {
@@ -31,6 +31,9 @@ public static class U {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern uint RegisterWindowMessage(string n);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, IntPtr e);
@@ -183,6 +186,60 @@ try {
         Wait-Pumping 800
         Assert-That "repositions once after a $($case[0])" ((Get-Count 'positioned ') -eq $placed + 1) "($((Get-Count 'positioned ') - $placed))"
     }
+
+    # A borderless window over the whole monitor hides the island; a maximised ordinary one does not.
+    foreach ($case in @(@('None', $true), @('Sizable', $false))) {
+        $other = New-Object Windows.Forms.Form
+        $other.FormBorderStyle = $case[0]; $other.StartPosition = 'Manual'; $other.Bounds = $screen
+        if ($case[0] -eq 'Sizable') { $other.WindowState = 'Maximized' }
+        $other.Show(); Wait-Pumping 300
+        Move-Pointer $away[0] $away[1]; Invoke-Click; Wait-Pumping 800
+        $visible = [U]::IsWindowVisible($h)
+        $name = if ($case[1]) { 'hides over a fullscreen window' } else { 'stays over a maximised window' }
+        Assert-That $name ($visible -ne $case[1]) "(visible=$visible)"
+        $other.Close(); Wait-Pumping 800
+        Assert-That "is visible after closing it" ([U]::IsWindowVisible($h))
+    }
+
+    # The tray: these post what the shell would send for the icon.
+    Assert-That 'adds its tray icon' ((Get-Log) -match 'tray icon added=True')
+    $tray = [U]::FindWindow('STATIC', 'IslandTray')
+    $added = Get-Count 'tray icon added=True'
+    [U]::PostMessage($tray, [U]::RegisterWindowMessage('TaskbarCreated'), [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    Wait-Pumping 800
+    Assert-That 'adds it again after an Explorer restart message' ((Get-Count 'tray icon added=True') -eq $added + 1)
+
+    foreach ($i in 1..2) { [U]::PostMessage($tray, 0x8001, [IntPtr]::Zero, [IntPtr]0x400) | Out-Null; Wait-Pumping 1500 }
+    Assert-That 'opens one settings window' ((Get-Count 'settings opened') -eq 1)
+    $mine = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ProcessIdProperty), $app.Id
+    $name = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Island settings'
+    $window = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', (New-Object Windows.Automation.AndCondition $mine, $name))
+    Assert-That 'finds the settings window' ([bool]$window)
+    function Find-Control($id) {
+        $by = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), $id
+        $window.FindFirst('Descendants', $by)
+    }
+    $unreachable = @('Mode', 'Theme', 'Monitor', 'HorizontalOffset', 'VerticalOffset', 'HideInFullscreen', 'ReduceMotion', 'Restore' | Where-Object {
+        $c = Find-Control $_
+        -not $c -or -not ($c.Current.IsKeyboardFocusable -or $c.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::IsKeyboardFocusableProperty), $true)))
+    })
+    Assert-That 'every setting is reachable by keyboard' ($unreachable.Count -eq 0) "($($unreachable -join ', '))"
+    function Read-Saved { Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json }
+    $was = (Read-Saved).ReduceMotion
+    (Find-Control 'ReduceMotion').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait-Pumping 800
+    Assert-That 'a change is saved at once' ((Read-Saved).ReduceMotion -ne $was)
+    $moved = New-Object U+RECT
+    (Find-Control 'HorizontalOffset').FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), 'InputBox')).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('40')
+    (Find-Control 'Restore').SetFocus(); Wait-Pumping 800
+    [U]::GetWindowRect($h, [ref]$moved) | Out-Null
+    Assert-That 'and applied at once' ([math]::Abs($moved.L - $r.L - (40 - $HorizontalOffset) * $scale) -le 1) "($($r.L) -> $($moved.L))"
+    (Find-Control 'Restore').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Wait-Pumping 800
+    Assert-That 'restore defaults works' ((Read-Saved).HorizontalOffset -eq 0 -and (Read-Saved).Mode -eq 'Pill')
+    $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close(); Wait-Pumping 1000
+    Assert-That 'closing settings leaves the island running' ((Get-Count 'settings closed') -eq 1 -and -not $app.HasExited -and [U]::IsWindowVisible($h))
+    # Restore defaults re-centred the island in pill mode.
+    [U]::GetWindowRect($h, [ref]$r) | Out-Null
+    $cx = [int](($r.L + $r.R) / 2); $gap = 8
 
     $second = Start-Process $Exe -ArgumentList $appArgs -PassThru
     $exited = $second.WaitForExit(15000)

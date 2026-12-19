@@ -3,8 +3,8 @@
 An interactive island at the top centre of the screen for Windows 11. It rests
 as a small black pill and expands when you point at it.
 
-> **Status: early prototype.** The core window technique works. There are no
-> user features yet, and no installer or release.
+> **Status: Phase 1.** The island and its settings work. There are no media,
+> notification or widget features yet, and no installer or release.
 
 ## What works today
 
@@ -14,6 +14,8 @@ as a small black pill and expands when you point at it.
 - Does not take focus on launch or on hover
 - Click to pin, keyboard toggle, and reduced motion
 - Repositions when the display arrangement or scaling changes, or on resume
+- Hides while another program is fullscreen on its monitor
+- Tray icon (Settings, Hide/Show, Quit) and a settings window
 
 Measured on one machine (1920x1080, 125% scaling, 144 Hz): about 440 ms per
 transition, typically 137-147 fps, no measurable idle CPU, and 44 MB private
@@ -45,16 +47,16 @@ dotnet build Island.slnx -c Release
 .\src\Island.App\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\Island.App.exe
 ```
 
-To change the look or place, set `Mode` (`Pill` or `Notch`), `Theme` (`Black` or
-`Graphite`), `HorizontalOffset` or `VerticalOffset` in `%LOCALAPPDATA%\WindowsDynamicIsland\settings.json`, then
-restart the app.
+Open **Settings** from the tray icon to change the mode, theme, monitor,
+offsets, fullscreen hiding and motion. Changes apply at once and are kept in
+`%LOCALAPPDATA%\WindowsDynamicIsland\settings.json`.
 
 Point at the pill to expand it. Click it to pin it open, and click again to
 unpin. **Ctrl+Alt+I** opens or closes it from the keyboard; **Esc** closes it
 while it has the keyboard. The **Quit** button is inside the expanded view.
 
 Animations are reduced to a short crossfade when Windows' *Animation effects*
-setting is off, or when `ReduceMotion` is `true` in the settings file.
+setting is off, or when `ReduceMotion` is `true` in Settings.
 
 ## Repository layout
 

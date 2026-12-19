@@ -11,14 +11,19 @@ public sealed class DisplayPlacement
 {
     private PixelRect? _last;
 
+    /// <summary>
+    /// The saved monitor, else the primary. An unplugged one falls back and the setting is left alone.
+    /// </summary>
+    public static DisplayInfo? Choose(IReadOnlyList<DisplayInfo> displays, IslandSettings settings) =>
+        displays.FirstOrDefault(d => d.Id == settings.MonitorId)
+            ?? displays.FirstOrDefault(d => d.IsPrimary)
+            ?? displays.FirstOrDefault();
+
     /// <param name="displays">May be empty for a moment while Windows rearranges monitors.</param>
     public PixelRect Place(
         IReadOnlyList<DisplayInfo> displays, IslandSettings settings, double widthDip, double heightDip)
     {
-        // A saved monitor that is unplugged falls back to the primary; the setting is left alone.
-        var display = displays.FirstOrDefault(d => d.Id == settings.MonitorId)
-            ?? displays.FirstOrDefault(d => d.IsPrimary)
-            ?? displays.FirstOrDefault();
+        var display = Choose(displays, settings);
         if (display is null)
             return _last ?? new PixelRect(0, 0, (int)widthDip, (int)heightDip);
 
