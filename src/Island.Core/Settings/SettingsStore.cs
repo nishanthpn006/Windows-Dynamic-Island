@@ -75,5 +75,6 @@ public sealed class SettingsStore(string directory)
     {
         HorizontalOffset = Math.Clamp(settings.HorizontalOffset, -2000, 2000),
         VerticalOffset = Math.Clamp(settings.VerticalOffset, 0, 200),
+        NotificationSeconds = Math.Clamp(settings.NotificationSeconds, 2, 30),
     };
 }
