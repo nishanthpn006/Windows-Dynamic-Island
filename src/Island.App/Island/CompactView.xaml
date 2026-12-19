@@ -2,17 +2,6 @@
     x:Class="Island.App.Island.CompactView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <UserControl.Resources>
-        <!-- Scale only, so the compositor runs it and the UI thread stays idle. -->
-        <Storyboard x:Name="Bounce" RepeatBehavior="Forever">
-            <DoubleAnimation Storyboard.TargetName="Bar1" Storyboard.TargetProperty="ScaleY"
-                             From="0.3" To="1" Duration="0:0:0.45" AutoReverse="True" />
-            <DoubleAnimation Storyboard.TargetName="Bar2" Storyboard.TargetProperty="ScaleY"
-                             From="1" To="0.4" Duration="0:0:0.6" AutoReverse="True" />
-            <DoubleAnimation Storyboard.TargetName="Bar3" Storyboard.TargetProperty="ScaleY"
-                             From="0.5" To="0.9" Duration="0:0:0.36" AutoReverse="True" />
-        </Storyboard>
-    </UserControl.Resources>
 
     <Grid Width="200" Height="36" Padding="8,0,14,0">
         <Border x:Name="ArtworkFrame" Width="24" Height="24" CornerRadius="6" Background="#22FFFFFF"

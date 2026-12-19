@@ -1,6 +1,7 @@
 using Island.Core;
 using Island.Core.Media;
 using Island.Core.Notifications;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -10,12 +11,18 @@ namespace Island.App.Island;
 public sealed partial class CompactView : UserControl
 {
     private readonly ImageBytes _artwork;
-    private bool _bouncing;
+    // A few steps a second. A continuous animation redraws at the display rate and cost a third of a core.
+    private static readonly double[] Heights = [0.35, 0.9, 0.55, 1, 0.45, 0.75, 0.3, 0.85];
+    private readonly DispatcherQueueTimer _bounce;
+    private int _step;
 
     public CompactView()
     {
         InitializeComponent();
         _artwork = new ImageBytes(Artwork, 48);
+        _bounce = DispatcherQueue.CreateTimer();
+        _bounce.Interval = TimeSpan.FromMilliseconds(150);
+        _bounce.Tick += (_, _) => Step();
     }
 
     public void Show(IslandContent content, MediaSnapshot? media, NotificationItem? notification)
@@ -30,12 +37,24 @@ public sealed partial class CompactView : UserControl
 
     public void SetBouncing(bool bouncing)
     {
-        if (bouncing == _bouncing)
+        if (bouncing == _bounce.IsRunning)
             return;
-        _bouncing = bouncing;
         if (bouncing)
-            Bounce.Begin();
+        {
+            _bounce.Start();
+        }
         else
-            Bounce.Stop(); // the bars return to their resting heights
+        {
+            _bounce.Stop();
+            (Bar1.ScaleY, Bar2.ScaleY, Bar3.ScaleY) = (0.5, 0.8, 0.6); // at rest
+        }
+    }
+
+    private void Step()
+    {
+        _step++;
+        Bar1.ScaleY = Heights[_step % Heights.Length];
+        Bar2.ScaleY = Heights[(_step + 3) % Heights.Length];
+        Bar3.ScaleY = Heights[(_step + 5) % Heights.Length];
     }
 }

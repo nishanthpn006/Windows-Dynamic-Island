@@ -78,7 +78,8 @@ $data = Join-Path $OutDir 'data'
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 $log = Join-Path $data 'logs\island.log'
 New-Item -ItemType Directory -Force $data | Out-Null
-$settings = @{ Mode = $Mode; Theme = $Theme; ReduceMotion = [bool]$ReduceMotion; HorizontalOffset = $HorizontalOffset }
+# Media is covered by verify-media.ps1; off here so whatever is playing cannot change what these checks see.
+$settings = @{ Mode = $Mode; Theme = $Theme; ReduceMotion = [bool]$ReduceMotion; HorizontalOffset = $HorizontalOffset; MediaEnabled = $false }
 if ($MonitorId) { $settings.MonitorId = $MonitorId }
 $settings | ConvertTo-Json | Set-Content (Join-Path $data 'settings.json') -Encoding utf8
 $fill = if ($Theme -eq 'Graphite') { '28,28,30' } else { '0,0,0' }

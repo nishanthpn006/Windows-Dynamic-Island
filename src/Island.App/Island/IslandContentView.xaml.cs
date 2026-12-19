@@ -40,6 +40,13 @@ public sealed partial class IslandContentView : UserControl
     /// <summary>For the warm-up render, so the first opening does not pay for it.</summary>
     public FrameworkElement Warmup => Details;
 
+    /// <summary>Stops the timers; a late tick would crash the process on exit.</summary>
+    public void Stop()
+    {
+        Compact.SetBouncing(false);
+        Media.SetLive(false);
+    }
+
     public void Attach(IMediaSessionService media, NotificationQueue notifications)
     {
         (_media, _notifications) = (media, notifications);

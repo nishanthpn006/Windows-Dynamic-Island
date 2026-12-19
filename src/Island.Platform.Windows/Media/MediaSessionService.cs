@@ -22,6 +22,9 @@ public sealed class MediaSessionService(DispatcherQueue queue, ILogger logger) :
     private Manager? _manager;
     private Session? _shown;
     private bool _enabled, _refreshing, _again, _disposed;
+    private DispatcherQueueTimer? _recheck;
+    private string? _pendingKey, _settledKey;
+    private int _failures;
 
     public MediaSnapshot? Current { get; private set; }
     public event Action? Changed;
@@ -60,6 +63,7 @@ public sealed class MediaSessionService(DispatcherQueue queue, ILogger logger) :
     private void Detach()
     {
         Unsubscribe();
+        _recheck?.Stop();
         if (_manager is not null)
         {
             _manager.SessionsChanged -= OnSessionsChanged;
@@ -171,8 +175,16 @@ public sealed class MediaSessionService(DispatcherQueue queue, ILogger logger) :
                 var (session, snapshot) = await ReadAsync();
                 if (_manager is null)
                     break;
+                if (snapshot is null && session is not null)
+                {
+                    // Windows can briefly refuse to answer for a new session. Keep what is shown.
+                    if (++_failures <= 3)
+                        Recheck();
+                    continue;
+                }
+                _failures = 0;
                 _shown = session;
-                Publish(snapshot);
+                Publish(snapshot is null ? null : Settle(snapshot));
             }
         }
         finally
@@ -181,8 +193,43 @@ public sealed class MediaSessionService(DispatcherQueue queue, ILogger logger) :
         }
     }
 
+    /// <summary>
+    /// Artwork often arrives after the title, sometimes without saying so. Until one more look, the
+    /// picture already shown stays, so a track change does not flash the placeholder.
+    /// </summary>
+    private MediaSnapshot Settle(MediaSnapshot snapshot)
+    {
+        if (snapshot.Artwork is not null || snapshot.TrackKey == _settledKey)
+            return snapshot;
+        if (snapshot.TrackKey != _pendingKey)
+        {
+            _pendingKey = snapshot.TrackKey;
+            Recheck();
+        }
+        return Current?.SourceId == snapshot.SourceId ? snapshot with { Artwork = Current.Artwork } : snapshot;
+    }
+
+    /// <summary>One more read shortly; not polling, since nothing restarts it by itself.</summary>
+    private void Recheck()
+    {
+        if (_recheck is null)
+        {
+            _recheck = queue.CreateTimer();
+            _recheck.IsRepeating = false;
+            _recheck.Interval = TimeSpan.FromMilliseconds(700);
+            _recheck.Tick += (_, _) =>
+            {
+                _settledKey = _pendingKey;
+                Refresh();
+            };
+        }
+        _recheck.Stop();
+        _recheck.Start();
+    }
+
     private async Task<(Session?, MediaSnapshot?)> ReadAsync()
     {
+        Session? failed = null;
         try
         {
             string? current = _manager?.GetCurrentSession()?.SourceAppUserModelId;
@@ -193,6 +240,7 @@ public sealed class MediaSessionService(DispatcherQueue queue, ILogger logger) :
                 return (null, null);
 
             var session = _sessions[chosen];
+            failed = session;
             string id = session.SourceAppUserModelId;
             var properties = await session.TryGetMediaPropertiesAsync();
             var info = session.GetPlaybackInfo();
@@ -209,8 +257,8 @@ public sealed class MediaSessionService(DispatcherQueue queue, ILogger logger) :
         }
         catch (Exception e)
         {
-            logger.LogWarning(e, "A media session could not be read");
-            return (null, null);
+            logger.Log(_failures < 3 ? LogLevel.Information : LogLevel.Warning, e, "A media session could not be read");
+            return (failed, null);
         }
     }
 

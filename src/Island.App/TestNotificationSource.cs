@@ -34,7 +34,9 @@ internal sealed class TestNotificationSource : INotificationSource
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(path);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(stream);
+            lines = reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         }
         catch (IOException)
         {

@@ -120,6 +120,7 @@ public sealed partial class IslandWindow : Window
             _fullscreen.Dispose();
             _pointerWatch.Stop();
             scheduler.Cancel();
+            Body.Stop();
             mediaPeek.Cancel();
             source.Dispose();
             _notifications.Clear();
