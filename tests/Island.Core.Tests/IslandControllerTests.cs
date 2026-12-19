@@ -94,4 +94,23 @@ public class IslandControllerTests
         _controller.Send(IslandInput.TogglePin);
         Assert.Equal([true], _changes);
     }
+
+    [Fact]
+    public void Toggle_pins_a_closed_island_and_dismisses_an_open_one()
+    {
+        _controller.Toggle();
+        Assert.Equal((IslandState.Pinned, true), (_controller.State, _controller.Expanded));
+        _controller.Toggle();
+        Assert.Equal((IslandState.Collapsed, false), (_controller.State, _controller.Expanded));
+    }
+
+    [Fact]
+    public void State_changes_are_announced_even_when_it_stays_open()
+    {
+        List<IslandState> states = [];
+        _controller.StateChanged += states.Add;
+        _controller.Send(IslandInput.TogglePin);
+        _controller.Send(IslandInput.TogglePin);
+        Assert.Equal([IslandState.Pinned, IslandState.Expanded], states);
+    }
 }

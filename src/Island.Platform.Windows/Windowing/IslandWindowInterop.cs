@@ -20,7 +20,7 @@ public sealed class IslandWindowInterop : IIslandWindow
     private readonly nint _hwnd;
     private readonly Native.SubclassProc _subclassProc; // held so the GC keeps the callback alive
 
-    /// <summary>Raised when the display arrangement or DPI changes.</summary>
+    /// <summary>Raised when the display arrangement or DPI changes, or the machine resumes.</summary>
     public event Action? DisplayChanged;
 
     public IslandWindowInterop(Window window)
@@ -38,17 +38,37 @@ public sealed class IslandWindowInterop : IIslandWindow
         _window.AppWindow.Position.X, _window.AppWindow.Position.Y,
         _window.AppWindow.Size.Width, _window.AppWindow.Size.Height);
 
-    public static PixelRect PrimaryDisplayBounds
-    {
-        get
-        {
-            var screen = DisplayArea.Primary.OuterBounds;
-            return new PixelRect(screen.X, screen.Y, screen.Width, screen.Height);
-        }
-    }
-
     public static (int X, int Y)? CursorPosition =>
         Native.GetCursorPos(out var point) ? (point.X, point.Y) : null;
+
+    private nint _previousForeground;
+
+    /// <summary>Lets the window take the keyboard, remembering who had it. Call from a hotkey.</summary>
+    public void TakeFocus()
+    {
+        nint foreground = Native.GetForegroundWindow();
+        if (foreground != _hwnd)
+            _previousForeground = foreground;
+        SetActivatable(true);
+        Native.SetForegroundWindow(_hwnd);
+        _window.Activate();
+    }
+
+    /// <summary>Gives the keyboard back, unless the user has already moved on to something else.</summary>
+    public void ReturnFocus()
+    {
+        if (_previousForeground != 0 && Native.GetForegroundWindow() == _hwnd)
+            Native.SetForegroundWindow(_previousForeground);
+        _previousForeground = 0;
+        SetActivatable(false);
+    }
+
+    private void SetActivatable(bool activatable)
+    {
+        long style = Native.GetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE);
+        style = activatable ? style & ~Native.WS_EX_NOACTIVATE : style | Native.WS_EX_NOACTIVATE;
+        Native.SetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE, (nint)style);
+    }
 
     public void Show() => _window.AppWindow.Show(activateWindow: false);
 
@@ -119,6 +139,10 @@ public sealed class IslandWindowInterop : IIslandWindow
                 return 1;
             case Native.WM_DISPLAYCHANGE:
             case Native.WM_DPICHANGED:
+                _window.DispatcherQueue.TryEnqueue(() => DisplayChanged?.Invoke());
+                break;
+            case Native.WM_POWERBROADCAST
+                when wParam is Native.PBT_APMRESUMEAUTOMATIC or Native.PBT_APMRESUMESUSPEND:
                 _window.DispatcherQueue.TryEnqueue(() => DisplayChanged?.Invoke());
                 break;
         }

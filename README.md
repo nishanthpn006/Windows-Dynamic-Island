@@ -11,14 +11,16 @@ as a small black pill and expands when you point at it.
 - Borderless, always-on-top, transparent island window
 - Clicks outside the pill reach the windows behind it
 - Hover to expand, move away to collapse, with spring animation
-- Does not take focus on launch
+- Does not take focus on launch or on hover
+- Click to pin, keyboard toggle, and reduced motion
+- Repositions when the display arrangement or scaling changes, or on resume
 
 Measured on one machine (1920x1080, 125% scaling, 144 Hz): about 440 ms per
 transition, typically 137-147 fps, no measurable idle CPU, and 44 MB private
 working set. Details and limits are in the [roadmap](docs/ROADMAP.md).
 
-**Not yet verified:** multiple monitors, scaling or resolution changes,
-sleep/resume, fullscreen apps and Explorer restarts.
+**Not yet verified:** multiple monitors, real scaling or resolution changes,
+real sleep/resume, fullscreen apps and Explorer restarts.
 
 ## Principles
 
@@ -43,11 +45,16 @@ dotnet build Island.slnx -c Release
 .\src\Island.App\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\Island.App.exe
 ```
 
-To change the look, set `Mode` (`Pill` or `Notch`) and `Theme` (`Black` or
-`Graphite`) in `%LOCALAPPDATA%\WindowsDynamicIsland\settings.json`, then
+To change the look or place, set `Mode` (`Pill` or `Notch`), `Theme` (`Black` or
+`Graphite`), `HorizontalOffset` or `VerticalOffset` in `%LOCALAPPDATA%\WindowsDynamicIsland\settings.json`, then
 restart the app.
 
-Point at the pill to expand it. The **Quit** button is inside the expanded view.
+Point at the pill to expand it. Click it to pin it open, and click again to
+unpin. **Ctrl+Alt+I** opens or closes it from the keyboard; **Esc** closes it
+while it has the keyboard. The **Quit** button is inside the expanded view.
+
+Animations are reduced to a short crossfade when Windows' *Animation effects*
+setting is off, or when `ReduceMotion` is `true` in the settings file.
 
 ## Repository layout
 

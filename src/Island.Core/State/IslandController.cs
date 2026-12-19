@@ -18,8 +18,17 @@ public sealed class IslandController(IDelayScheduler scheduler)
     public bool Expanded { get; private set; }
     public event Action<bool>? ExpandedChanged;
 
+    public IslandState State => _machine.State;
+
+    /// <summary>Raised on every state change, including ones that leave the island open.</summary>
+    public event Action<IslandState>? StateChanged;
+
+    /// <summary>For the keyboard: opens and pins a closed island, closes an open one.</summary>
+    public void Toggle() => Send(Expanded ? IslandInput.Dismiss : IslandInput.TogglePin);
+
     public void Send(IslandInput input)
     {
+        IslandState before = State;
         Transition transition = _machine.Handle(input);
         switch (transition.Delay)
         {
@@ -33,6 +42,9 @@ public sealed class IslandController(IDelayScheduler scheduler)
                 scheduler.Cancel();
                 break;
         }
+
+        if (State != before)
+            StateChanged?.Invoke(State);
 
         if (transition.Expanded == Expanded)
             return;

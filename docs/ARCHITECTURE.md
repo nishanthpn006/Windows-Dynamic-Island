@@ -10,13 +10,17 @@ modified, and Explorer is never restarted. The app registers no appbar.
 
 ## Island window (validated by `prototype/IslandPrototype`)
 - One fixed-size borderless, topmost, non-activating tool window at the top
-  centre of the primary display. Only the pill inside it animates.
+  centre of the chosen (default primary) display. Only the pill inside it animates.
+- Placement: `DisplayPlacement` (Core) picks the monitor and applies offsets;
+  `DisplayService` lists monitors and coalesces change and resume messages.
 - Transparency: `DwmEnableBlurBehindWindow` with an off-screen region, plus a
   transparent `SystemBackdrop`. `WM_NCCALCSIZE` returns 0 to remove the frame.
 - Click-through: `SetWindowRgn` limits the window to the pill plus 8 DIP, and to
   the expanded size for the whole of a transition.
-- Animation: a damped spring on `CompositionTarget.Rendering`, subscribed only
-  while moving.
+- Animation: `IslandAnimator` sequences a damped spring and the content fade on
+  `CompositionTarget.Rendering`, subscribed only while moving.
+- The window is non-activating except while opened with Ctrl+Alt+I; focus goes
+  back to the previous window when it closes.
 
 The Win32 / Windows Composition fallback was not needed.
 

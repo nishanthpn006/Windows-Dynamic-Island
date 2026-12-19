@@ -1,14 +1,18 @@
 using System.Diagnostics;
 using Island.Core.Animation;
+using Island.Core.Display;
 using Island.Core.Layout;
 using Island.Core.Settings;
 using Island.Core.State;
+using Island.Platform.Windows.Display;
+using Island.Platform.Windows.Input;
 using Island.Platform.Windows.Windowing;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using VirtualKey = global::Windows.System.VirtualKey;
 
 namespace Island.App.Island;
 
@@ -18,13 +22,16 @@ public sealed partial class IslandWindow : Window
     private readonly ILogger<IslandWindow> _logger;
     private readonly IslandWindowInterop _window;
     private readonly IslandController _controller;
-    private readonly Spring _spring = new();
+    private readonly IslandAnimator _animator = new();
+    private readonly GlobalHotkey _hotkey;
+    private readonly DisplayService _displays;
+    private readonly DisplayPlacement _placement = new();
     private readonly Stopwatch _clock = new();
     private IslandSettings _settings;
     private readonly DispatcherQueueTimer _pointerWatch;
     private double _lastFrame, _longestGap;
     private int _frames;
-    private bool _animating;
+    private bool _animating, _shown;
 
     public IslandWindow(ILogger<IslandWindow> logger, SettingsStore store)
     {
@@ -32,7 +39,8 @@ public sealed partial class IslandWindow : Window
         _settings = store.Load();
         InitializeComponent();
         _window = new IslandWindowInterop(this);
-        _window.DisplayChanged += () =>
+        _displays = new DisplayService(_window, DispatcherQueue);
+        _displays.Changed += () =>
         {
             Position();
             UpdateRegion();
@@ -40,6 +48,19 @@ public sealed partial class IslandWindow : Window
         var scheduler = new DispatcherDelayScheduler(DispatcherQueue);
         _controller = new IslandController(scheduler);
         _controller.ExpandedChanged += OnExpandedChanged;
+        _controller.StateChanged += OnStateChanged;
+
+        _hotkey = new GlobalHotkey(_window.Handle, 'I');
+        _hotkey.Pressed += OnHotkey;
+        if (!_hotkey.Registered)
+            _logger.LogWarning("Ctrl+Alt+I is in use by another program; keyboard toggle is off");
+
+        // Render the content once, invisibly, so the first opening does not pay for it.
+        Details.Loaded += (_, _) =>
+        {
+            Details.Opacity = 0.01;
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Details.Opacity = _animator.ContentOpacity);
+        };
 
         // XAML can miss the exit when the pointer leaves quickly, so check while open. Stopped otherwise.
         _pointerWatch = DispatcherQueue.CreateTimer();
@@ -53,6 +74,8 @@ public sealed partial class IslandWindow : Window
         Closed += (_, _) =>
         {
             store.Changed -= changed;
+            _hotkey.Dispose();
+            _displays.Dispose();
             _pointerWatch.Stop();
             scheduler.Cancel();
             CompositionTarget.Rendering -= OnFrame;
@@ -66,6 +89,7 @@ public sealed partial class IslandWindow : Window
         Position();
         UpdateRegion();
         _window.Show();
+        _shown = true;
         _logger.LogInformation("shown hwnd={Handle} scale={Scale}", _window.Handle, _window.Scale);
     }
 
@@ -73,18 +97,23 @@ public sealed partial class IslandWindow : Window
     {
         _settings = settings;
         Pill.Background = new SolidColorBrush(IslandThemes.Background(settings.Theme));
-        Apply(_spring.Value);
-        if (_window.Bounds.Width > 0)
+        Apply();
+        if (_shown)
+        {
+            Position();
             UpdateRegion();
+        }
         _logger.LogInformation("settings mode={Mode} theme={Theme}", settings.Mode, settings.Theme);
     }
 
     private void Position()
     {
-        var screen = IslandWindowInterop.PrimaryDisplayBounds;
-        int width = (int)Math.Round(IslandLayout.WindowWidth * _window.Scale);
-        int height = (int)Math.Round(IslandLayout.WindowHeight * _window.Scale);
-        _window.SetBounds(new PixelRect(screen.X + (screen.Width - width) / 2, screen.Y, width, height));
+        var target = _placement.Place(
+            _displays.Displays, _settings, IslandLayout.WindowWidth, IslandLayout.WindowHeight);
+        _window.SetBounds(target);
+        // Crossing to a monitor with another scale makes Windows resize the window; put it back.
+        if (_window.Bounds != target)
+            _window.SetBounds(target);
         _logger.LogInformation("positioned {Bounds}", _window.Bounds);
     }
 
@@ -98,7 +127,42 @@ public sealed partial class IslandWindow : Window
 
     private void OnPointerExited(object sender, PointerRoutedEventArgs e) => _controller.Send(IslandInput.PointerExited);
 
+    private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        // Buttons mark their own presses handled, so this is only the island's background.
+        if (e.GetCurrentPoint(Pill).Properties.IsLeftButtonPressed)
+            _controller.Send(IslandInput.TogglePin);
+    }
+
+    private void OnKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Escape)
+            return;
+        _controller.Send(IslandInput.Dismiss);
+        e.Handled = true;
+    }
+
+    private void OnHotkey()
+    {
+        _controller.Toggle();
+        if (!_controller.Expanded)
+            return;
+
+        _window.TakeFocus();
+        QuitButton.Focus(FocusState.Keyboard);
+    }
+
     private void OnQuit(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>Only an open, unpinned island needs watching. Pinned and collapsed ones never poll.</summary>
+    private void OnStateChanged(IslandState state)
+    {
+        _logger.LogInformation("state={State}", state);
+        if (state is IslandState.Expanded or IslandState.ClosePending)
+            _pointerWatch.Start();
+        else
+            _pointerWatch.Stop();
+    }
 
     private void CheckPointer()
     {
@@ -112,12 +176,11 @@ public sealed partial class IslandWindow : Window
     private void OnExpandedChanged(bool expanded)
     {
         _logger.LogInformation("expanded={Expanded}", expanded);
-        _spring.Target = expanded ? 1 : 0;
+        bool reduced = _settings.ReduceMotion || !MotionPreference.AnimationsEnabled;
+        _animator.SetTarget(expanded, reduced);
         Details.IsHitTestVisible = expanded;
-        if (expanded)
-            _pointerWatch.Start();
-        else
-            _pointerWatch.Stop();
+        if (!expanded)
+            _window.ReturnFocus();
 
         if (!_animating)
         {
@@ -127,6 +190,7 @@ public sealed partial class IslandWindow : Window
             _clock.Restart();
             CompositionTarget.Rendering += OnFrame; // subscribed only while moving
         }
+        Apply();
         UpdateRegion();
     }
 
@@ -138,26 +202,26 @@ public sealed partial class IslandWindow : Window
         if (_frames++ > 0)
             _longestGap = Math.Max(_longestGap, delta);
 
-        _spring.Advance(delta);
-        Apply(_spring.Value);
+        _animator.Advance(delta);
+        Apply();
 
-        if (!_spring.IsSettled)
+        if (!_animator.IsSettled)
             return;
 
         CompositionTarget.Rendering -= OnFrame;
         _animating = false;
         UpdateRegion();
         _logger.LogInformation("animation to {Target}: {Frames} frames in {Ms:F0} ms, longest gap {Gap:F1} ms",
-            _spring.Target, _frames, now * 1000, _longestGap * 1000);
+            _controller.Expanded ? 1 : 0, _frames, now * 1000, _longestGap * 1000);
     }
 
-    private void Apply(double progress)
+    private void Apply()
     {
-        var shape = IslandLayout.Shape(_settings.Mode, progress);
+        var shape = IslandLayout.Shape(_settings.Mode, _animator.Progress);
         Pill.Width = shape.Width;
         Pill.Height = shape.Height;
         Pill.Margin = new Thickness(0, shape.TopGap, 0, 0);
         Pill.CornerRadius = new CornerRadius(shape.TopRadius, shape.TopRadius, shape.BottomRadius, shape.BottomRadius);
-        Details.Opacity = Math.Clamp((progress - 0.5) * 2, 0, 1);
+        Details.Opacity = _animator.ContentOpacity;
     }
 }
