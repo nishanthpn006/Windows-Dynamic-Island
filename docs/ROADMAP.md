@@ -74,6 +74,13 @@ Plan: [Phase 2](superpowers/plans/2026-12-19-phase-2-media-notifications.md)
 Measured: about 200 ms of CPU per 10 s while collapsed and playing, none when
 idle, 88 MB private memory with media (68 MB private working set without).
 
-Not checked by hand: browsers, Spotify and other players (WhatsApp Desktop was
-seen being detected and accepting a seek), live streams, a second monitor,
-dragging the seek bar with a real pointer, holding a card by hovering it.
+Verified on one PC (1920x1080, 125%, one monitor): the two verify scripts, the
+tray menu, and test toasts for queueing, dismissal, removal and the privacy
+settings.
+
+Not verified: toasts from WhatsApp, Microsoft Edge and other apps (a throwaway
+Edge profile reported one shown, but Windows never listed it), Telegram (not
+installed), browsers and Spotify as players (WhatsApp Desktop was seen being
+detected and accepting a seek), live streams, a second monitor or other scaling,
+dragging the seek bar with a real pointer, holding a card by hovering it, and
+`register-identity.ps1 -Remove`.

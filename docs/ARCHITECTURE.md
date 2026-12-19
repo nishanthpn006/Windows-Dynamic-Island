@@ -26,6 +26,10 @@ modified, and Explorer is never restarted. The app registers no appbar.
 
 The Win32 / Windows Composition fallback was not needed.
 
+Another window can leave the island without its topmost flag (seen once, cause
+unknown). It takes the place back when the foreground window changes or it
+opens, and logs a warning so that the next occurrence can be traced.
+
 ## Solution layout
 - `src/Island.Core`: state machine, controller, layout, spring, log file. No
   Windows or UI dependencies; covered by `tests/Island.Core.Tests`.
