@@ -33,6 +33,7 @@ Plan: [Phase 1 milestones](superpowers/plans/2026-12-19-phase-1-island.md)
 - [x] M1: solution, island state machine and spring (23 unit tests pass)
 - [x] M2: the app at prototype parity, with single instance, file log and
   pointer check (40 unit tests; `scripts/verify-island.ps1` passes all checks)
+- [x] M3: settings store (54 unit tests); the app does not read it until M4
 - [ ] Modes and themes on the tested layout geometry (M4)
 
 M2 measurements: idle CPU 0 ms over 30 s; 53-78 MB private working set
