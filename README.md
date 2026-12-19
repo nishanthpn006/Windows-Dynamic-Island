@@ -31,14 +31,15 @@ real sleep/resume, fullscreen apps and Explorer restarts.
 ## Notifications
 
 Windows only tells an app that a notification arrived if the app has package
-identity. To give the built app one, for your user account only:
+identity. To give the built app one:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\register-identity.ps1
 ```
 
-This adds a self-signed certificate to your Trusted People store (its private key
-is deleted after signing) and registers a package pointing at the build folder.
+This adds a self-signed certificate to this PC's Trusted People store, which
+Windows asks you to approve as administrator (its private key is deleted after
+signing), and registers a package, for your account, pointing at the build folder.
 Run it with `-Remove` to undo both. See
 [Architecture](docs/ARCHITECTURE.md#notifications).
 

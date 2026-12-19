@@ -97,6 +97,8 @@ unpackaged run uses `UnavailableNotificationSource`.
 The chosen route is a **package with external location**: `packaging/AppxManifest.xml`
 declares identity and the listener capability, `app.manifest` links the exe to it,
 and `scripts/register-identity.ps1` packs, signs and registers it for the current
-user, then deletes the signing key. `-Remove` undoes it. Without registration the
+user, then deletes the signing key. Windows rejects the certificate from the
+per-user store (0x800B0109), so that one step is machine-wide and elevated.
+`-Remove` undoes it. Without registration the
 app runs as before. `WindowsNotificationSource` is used only when the process has
 identity, and asks Windows for consent from the UI thread.
