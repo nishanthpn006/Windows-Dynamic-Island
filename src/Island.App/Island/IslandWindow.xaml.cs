@@ -122,6 +122,8 @@ public sealed partial class IslandWindow : Window
 
     public bool HiddenByUser => _hiddenByUser;
 
+    public IReadOnlyList<DisplayInfo> Displays => _displays.Displays;
+
     /// <summary>The tray's Hide/Show.</summary>
     public void ToggleHidden()
     {

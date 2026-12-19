@@ -53,5 +53,8 @@ window closes gave 0 bad exits in 16.
 - [x] M7: hides over fullscreen windows (82 unit tests; checked with a test
   window). Not checked by hand: browser F11, video, games, auto-hide taskbar,
   Win+D, exclusive fullscreen
-- [ ] Settings window, tray icon, persisted settings
+- [x] M8: tray icon and settings window (82 unit tests; the desktop script
+  drives the settings window and Explorer-restart message; 64.5 MB private
+  working set, idle CPU 0 ms). Not checked by hand: a real Explorer restart,
+  using every control by keyboard
 - [x] Keyboard access and reduced-motion support

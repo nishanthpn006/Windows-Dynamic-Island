@@ -1,0 +1,26 @@
+<Window
+    x:Class="Island.App.Settings.SettingsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Island settings">
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+    <ScrollViewer>
+        <StackPanel Padding="24" Spacing="16">
+            <ComboBox x:Name="Mode" Header="Mode" HorizontalAlignment="Stretch" SelectionChanged="OnChanged" />
+            <ComboBox x:Name="Theme" Header="Theme" HorizontalAlignment="Stretch" SelectionChanged="OnChanged" />
+            <ComboBox x:Name="Monitor" Header="Monitor" HorizontalAlignment="Stretch" SelectionChanged="OnChanged" />
+            <NumberBox x:Name="HorizontalOffset" Header="Horizontal offset" SpinButtonPlacementMode="Inline"
+                       Minimum="-2000" Maximum="2000" SmallChange="10" ValueChanged="OnNumberChanged" />
+            <NumberBox x:Name="VerticalOffset" Header="Vertical offset (pill mode)" SpinButtonPlacementMode="Inline"
+                       Minimum="0" Maximum="200" SmallChange="4" ValueChanged="OnNumberChanged" />
+            <ToggleSwitch x:Name="HideInFullscreen" Header="Hide over fullscreen windows" Toggled="OnChanged" />
+            <ToggleSwitch x:Name="ReduceMotion" Header="Reduce motion" Toggled="OnChanged" />
+            <Button x:Name="Restore" Content="Restore defaults" Click="OnRestoreDefaults" />
+            <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                       AutomationProperties.LiveSetting="Assertive" />
+        </StackPanel>
+    </ScrollViewer>
+</Window>

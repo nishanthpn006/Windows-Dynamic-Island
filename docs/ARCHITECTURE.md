@@ -30,7 +30,8 @@ The Win32 / Windows Composition fallback was not needed.
 - `src/Island.Core`: state machine, controller, layout, spring, log file. No
   Windows or UI dependencies; covered by `tests/Island.Core.Tests`.
 - `src/Island.Platform.Windows`: window interop, backdrop, single instance.
-- `src/Island.App`: draws what Core decides.
+- `src/Island.App`: draws what Core decides, and the settings window.
+  `TrayIcon` (platform) owns a hidden window, so it hears `TaskbarCreated`.
 
 Anything that runs on a timer or per frame must stop when its window closes;
 a late tick crashes the process on exit.
