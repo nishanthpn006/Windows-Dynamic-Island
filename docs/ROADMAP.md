@@ -34,7 +34,9 @@ Plan: [Phase 1 milestones](superpowers/plans/2026-12-19-phase-1-island.md)
 - [x] M2: the app at prototype parity, with single instance, file log and
   pointer check (40 unit tests; `scripts/verify-island.ps1` passes all checks)
 - [x] M3: settings store (54 unit tests); the app does not read it until M4
-- [ ] Modes and themes on the tested layout geometry (M4)
+- [x] M4: pill and notch modes, black and graphite themes (59 unit tests; all
+  four combinations checked on screen)
+- [ ] Animation and interaction refinement (M5)
 
 M2 measurements: idle CPU 0 ms over 30 s; 53-78 MB private working set
 (prototype: 44 MB); about 440 ms per transition. The first expansion after a
@@ -43,7 +45,6 @@ cold launch can still stall (91 ms seen), which M5 addresses.
 Fixed during M2: quitting while expanded crashed in `CoreMessagingXP.dll`
 (0xC000027B) or hung in 5 of 8 tries. Stopping timers and animation when the
 window closes gave 0 bad exits in 16.
-- [ ] Notch and floating modes; black and graphite themes
 - [ ] Multi-monitor and DPI handling; hide on fullscreen
 - [ ] Settings window, tray icon, persisted settings
 - [ ] Keyboard access and reduced-motion support

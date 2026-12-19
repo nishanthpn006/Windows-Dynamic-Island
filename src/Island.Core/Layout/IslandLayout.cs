@@ -1,3 +1,5 @@
+using Island.Core.Settings;
+
 namespace Island.Core.Layout;
 
 /// <summary>The pill's size in DIPs at one moment of a transition.</summary>
@@ -15,13 +17,14 @@ public static class IslandLayout
     /// <summary>The window never resizes; only the pill inside it does.</summary>
     public const double WindowWidth = ExpandedWidth + 40, WindowHeight = TopGap + ExpandedHeight + 32;
 
-    public static PillShape Shape(double progress)
+    public static PillShape Shape(IslandMode mode, double progress)
     {
         double radius = Lerp(CollapsedRadius, ExpandedRadius, progress);
+        bool notch = mode == IslandMode.Notch; // hangs from the screen edge: no gap, square top
         return new PillShape(
             Lerp(CollapsedWidth, ExpandedWidth, progress),
             Lerp(CollapsedHeight, ExpandedHeight, progress),
-            TopGap, radius, radius);
+            notch ? 0 : TopGap, notch ? 0 : radius, radius);
 
         static double Lerp(double from, double to, double t) => Math.Max(0, from + (to - from) * t);
     }

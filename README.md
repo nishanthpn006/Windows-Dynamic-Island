@@ -43,6 +43,10 @@ dotnet build Island.slnx -c Release
 .\src\Island.App\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\Island.App.exe
 ```
 
+To change the look, set `Mode` (`Pill` or `Notch`) and `Theme` (`Black` or
+`Graphite`) in `%LOCALAPPDATA%\WindowsDynamicIsland\settings.json`, then
+restart the app.
+
 Point at the pill to expand it. The **Quit** button is inside the expanded view.
 
 ## Repository layout

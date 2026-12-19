@@ -1,5 +1,6 @@
 using Island.App.Island;
 using Island.Core.Diagnostics;
+using Island.Core.Settings;
 using Island.Platform.Windows.Windowing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -24,9 +25,11 @@ public partial class App : Application
             return;
         }
 
-        var log = new RollingFileLog(Path.Combine(DataDirectory(Environment.GetCommandLineArgs()), "logs"));
+        string data = DataDirectory(Environment.GetCommandLineArgs());
+        var log = new RollingFileLog(Path.Combine(data, "logs"));
         _services = new ServiceCollection()
             .AddLogging(builder => builder.SetMinimumLevel(LogLevel.Information).AddProvider(new FileLoggerProvider(log)))
+            .AddSingleton(new SettingsStore(data))
             .AddSingleton<IslandWindow>()
             .BuildServiceProvider();
 

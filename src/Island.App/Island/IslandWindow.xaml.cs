@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Island.Core.Animation;
 using Island.Core.Layout;
+using Island.Core.Settings;
 using Island.Core.State;
 using Island.Platform.Windows.Windowing;
 using Microsoft.Extensions.Logging;
@@ -19,14 +20,16 @@ public sealed partial class IslandWindow : Window
     private readonly IslandController _controller;
     private readonly Spring _spring = new();
     private readonly Stopwatch _clock = new();
+    private IslandSettings _settings;
     private readonly DispatcherQueueTimer _pointerWatch;
     private double _lastFrame, _longestGap;
     private int _frames;
     private bool _animating;
 
-    public IslandWindow(ILogger<IslandWindow> logger)
+    public IslandWindow(ILogger<IslandWindow> logger, SettingsStore store)
     {
         _logger = logger;
+        _settings = store.Load();
         InitializeComponent();
         _window = new IslandWindowInterop(this);
         _window.DisplayChanged += () =>
@@ -43,15 +46,19 @@ public sealed partial class IslandWindow : Window
         _pointerWatch.Interval = TimeSpan.FromMilliseconds(250);
         _pointerWatch.Tick += (_, _) => CheckPointer();
 
+        Action<IslandSettings> changed = settings => DispatcherQueue.TryEnqueue(() => ApplySettings(settings));
+        store.Changed += changed;
+
         // Nothing may run against the window once it is gone: a late tick crashes the process on exit.
         Closed += (_, _) =>
         {
+            store.Changed -= changed;
             _pointerWatch.Stop();
             scheduler.Cancel();
             CompositionTarget.Rendering -= OnFrame;
         };
 
-        Apply(0);
+        ApplySettings(_settings);
     }
 
     public void ShowIsland()
@@ -60,6 +67,16 @@ public sealed partial class IslandWindow : Window
         UpdateRegion();
         _window.Show();
         _logger.LogInformation("shown hwnd={Handle} scale={Scale}", _window.Handle, _window.Scale);
+    }
+
+    private void ApplySettings(IslandSettings settings)
+    {
+        _settings = settings;
+        Pill.Background = new SolidColorBrush(IslandThemes.Background(settings.Theme));
+        Apply(_spring.Value);
+        if (_window.Bounds.Width > 0)
+            UpdateRegion();
+        _logger.LogInformation("settings mode={Mode} theme={Theme}", settings.Mode, settings.Theme);
     }
 
     private void Position()
@@ -73,7 +90,7 @@ public sealed partial class IslandWindow : Window
 
     /// <summary>Full size while open or moving, so nothing is clipped mid-transition.</summary>
     private PixelRect CurrentRegion() => IslandLayout.Region(
-        IslandLayout.Shape(_controller.Expanded || _animating ? 1 : 0), _window.Bounds, _window.Scale);
+        IslandLayout.Shape(_settings.Mode, _controller.Expanded || _animating ? 1 : 0), _window.Bounds, _window.Scale);
 
     private void UpdateRegion() => _window.SetInteractiveRegion(CurrentRegion());
 
@@ -136,7 +153,7 @@ public sealed partial class IslandWindow : Window
 
     private void Apply(double progress)
     {
-        var shape = IslandLayout.Shape(progress);
+        var shape = IslandLayout.Shape(_settings.Mode, progress);
         Pill.Width = shape.Width;
         Pill.Height = shape.Height;
         Pill.Margin = new Thickness(0, shape.TopGap, 0, 0);
