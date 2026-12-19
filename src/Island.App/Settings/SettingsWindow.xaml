@@ -17,6 +17,17 @@
                        Minimum="0" Maximum="200" SmallChange="4" ValueChanged="OnNumberChanged" />
             <ToggleSwitch x:Name="HideInFullscreen" Header="Hide over fullscreen windows" Toggled="OnChanged" />
             <ToggleSwitch x:Name="ReduceMotion" Header="Reduce motion" Toggled="OnChanged" />
+            <TextBlock Text="Media" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <ToggleSwitch x:Name="MediaEnabled" Header="Show what is playing" Toggled="OnChanged" />
+            <ToggleSwitch x:Name="MediaAutoExpand" Header="Open briefly when the track changes" Toggled="OnChanged" />
+            <ComboBox x:Name="MediaShows" Header="Show media" HorizontalAlignment="Stretch" SelectionChanged="OnChanged" />
+            <TextBlock Text="Notifications" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <TextBlock x:Name="NotificationStatus" TextWrapping="Wrap" Opacity="0.7" />
+            <ToggleSwitch x:Name="NotificationsEnabled" Header="Show notifications" Toggled="OnChanged" />
+            <ToggleSwitch x:Name="NotificationPreviews" Header="Show title and text" Toggled="OnChanged" />
+            <NumberBox x:Name="NotificationSeconds" Header="Dismiss after (seconds)" SpinButtonPlacementMode="Inline"
+                       Minimum="2" Maximum="30" SmallChange="1" ValueChanged="OnNumberChanged" />
+            <ComboBox x:Name="NotificationShows" Header="When one arrives" HorizontalAlignment="Stretch" SelectionChanged="OnChanged" />
             <Button x:Name="Restore" Content="Restore defaults" Click="OnRestoreDefaults" />
             <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap"
                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"

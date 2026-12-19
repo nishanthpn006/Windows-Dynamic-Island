@@ -1,4 +1,5 @@
 using Island.Core.Display;
+using Island.Core.Notifications;
 using Island.Core.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
@@ -13,11 +14,18 @@ public sealed partial class SettingsWindow : Window
     private readonly ILogger _logger;
     private bool _loading;
 
-    public SettingsWindow(SettingsStore store, IReadOnlyList<DisplayInfo> displays, ILogger logger)
+    public SettingsWindow(SettingsStore store, IReadOnlyList<DisplayInfo> displays, NotificationAccess access, ILogger logger)
     {
         _store = store;
         _logger = logger;
         InitializeComponent();
+        NotificationStatus.Text = access switch
+        {
+            NotificationAccess.Available => "Notifications can be received.",
+            NotificationAccess.Denied => "Windows has notification access switched off for this app.",
+            _ => "Windows notifications are not connected: Windows only announces them to packaged apps. "
+                + "These options take effect once that is added.",
+        };
         AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode;
 
         double scale = displays.FirstOrDefault(d => d.IsPrimary)?.Scale ?? 1;
@@ -55,6 +63,15 @@ public sealed partial class SettingsWindow : Window
         VerticalOffset.Value = settings.VerticalOffset;
         HideInFullscreen.IsOn = settings.HideInFullscreen;
         ReduceMotion.IsOn = settings.ReduceMotion;
+        MediaEnabled.IsOn = settings.MediaEnabled;
+        MediaAutoExpand.IsOn = settings.MediaAutoExpand;
+        MediaShows.ItemsSource = new[] { "While playing or paused", "Only while playing" };
+        MediaShows.SelectedIndex = (int)settings.MediaDisplay;
+        NotificationsEnabled.IsOn = settings.NotificationsEnabled;
+        NotificationPreviews.IsOn = settings.NotificationPreviews;
+        NotificationSeconds.Value = settings.NotificationSeconds;
+        NotificationShows.ItemsSource = new[] { "Open the island", "Stay compact" };
+        NotificationShows.SelectedIndex = (int)settings.NotificationDisplay;
         _loading = false;
     }
 
@@ -74,7 +91,7 @@ public sealed partial class SettingsWindow : Window
             return;
 
         // An emptied number box reads as NaN.
-        static int Number(NumberBox box) => double.IsNaN(box.Value) ? 0 : (int)Math.Round(box.Value);
+        static int Number(NumberBox box, int empty = 0) => double.IsNaN(box.Value) ? empty : (int)Math.Round(box.Value);
 
         try
         {
@@ -85,7 +102,14 @@ public sealed partial class SettingsWindow : Window
                 VerticalOffset: Number(VerticalOffset),
                 MonitorId: (Monitor.SelectedItem as Choice)?.Id,
                 HideInFullscreen: HideInFullscreen.IsOn,
-                ReduceMotion: ReduceMotion.IsOn));
+                ReduceMotion: ReduceMotion.IsOn,
+                MediaEnabled: MediaEnabled.IsOn,
+                MediaAutoExpand: MediaAutoExpand.IsOn,
+                MediaDisplay: (MediaDisplay)MediaShows.SelectedIndex,
+                NotificationsEnabled: NotificationsEnabled.IsOn,
+                NotificationSeconds: Number(NotificationSeconds, 5),
+                NotificationPreviews: NotificationPreviews.IsOn,
+                NotificationDisplay: (NotificationDisplay)NotificationShows.SelectedIndex));
             Error.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

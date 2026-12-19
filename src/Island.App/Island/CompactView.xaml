@@ -1,0 +1,40 @@
+<UserControl
+    x:Class="Island.App.Island.CompactView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <!-- Scale only, so the compositor runs it and the UI thread stays idle. -->
+        <Storyboard x:Name="Bounce" RepeatBehavior="Forever">
+            <DoubleAnimation Storyboard.TargetName="Bar1" Storyboard.TargetProperty="ScaleY"
+                             From="0.3" To="1" Duration="0:0:0.45" AutoReverse="True" />
+            <DoubleAnimation Storyboard.TargetName="Bar2" Storyboard.TargetProperty="ScaleY"
+                             From="1" To="0.4" Duration="0:0:0.6" AutoReverse="True" />
+            <DoubleAnimation Storyboard.TargetName="Bar3" Storyboard.TargetProperty="ScaleY"
+                             From="0.5" To="0.9" Duration="0:0:0.36" AutoReverse="True" />
+        </Storyboard>
+    </UserControl.Resources>
+
+    <Grid Width="200" Height="36" Padding="8,0,14,0">
+        <Border x:Name="ArtworkFrame" Width="24" Height="24" CornerRadius="6" Background="#22FFFFFF"
+                HorizontalAlignment="Left">
+            <Grid>
+                <FontIcon x:Name="Glyph" Glyph="&#xE8D6;" FontSize="12" Opacity="0.7" />
+                <Image x:Name="Artwork" Stretch="UniformToFill" />
+            </Grid>
+        </Border>
+        <TextBlock x:Name="Label" FontSize="12" Margin="32,0,0,0" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
+        <StackPanel x:Name="Bars" Orientation="Horizontal" Spacing="3" HorizontalAlignment="Right"
+                    VerticalAlignment="Center" Height="14">
+            <Rectangle Width="3" Fill="White" RadiusX="1.5" RadiusY="1.5" RenderTransformOrigin="0.5,0.5">
+                <Rectangle.RenderTransform><ScaleTransform x:Name="Bar1" ScaleY="0.5" /></Rectangle.RenderTransform>
+            </Rectangle>
+            <Rectangle Width="3" Fill="White" RadiusX="1.5" RadiusY="1.5" RenderTransformOrigin="0.5,0.5">
+                <Rectangle.RenderTransform><ScaleTransform x:Name="Bar2" ScaleY="0.8" /></Rectangle.RenderTransform>
+            </Rectangle>
+            <Rectangle Width="3" Fill="White" RadiusX="1.5" RadiusY="1.5" RenderTransformOrigin="0.5,0.5">
+                <Rectangle.RenderTransform><ScaleTransform x:Name="Bar3" ScaleY="0.6" /></Rectangle.RenderTransform>
+            </Rectangle>
+        </StackPanel>
+    </Grid>
+</UserControl>
