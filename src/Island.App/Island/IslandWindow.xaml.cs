@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using Island.Core;
+using Island.Core.Media;
+using Island.Core.Notifications;
 using Island.Core.Animation;
 using Island.Core.Display;
 using Island.Core.Layout;
@@ -7,6 +10,7 @@ using Island.Core.State;
 using Island.Platform.Windows.Display;
 using Island.Platform.Windows.Fullscreen;
 using Island.Platform.Windows.Input;
+using Island.Platform.Windows.Media;
 using Island.Platform.Windows.Windowing;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
@@ -28,6 +32,10 @@ public sealed partial class IslandWindow : Window
     private readonly DisplayService _displays;
     private readonly DisplayPlacement _placement = new();
     private readonly FullscreenMonitor _fullscreen;
+    private readonly MediaSessionService _media;
+    private readonly INotificationSource _source;
+    private readonly NotificationQueue _notifications;
+    private readonly Coordinator _coordinator;
     private bool _suppressed, _hiddenByUser;
     private readonly Stopwatch _clock = new();
     private IslandSettings _settings;
@@ -36,10 +44,11 @@ public sealed partial class IslandWindow : Window
     private int _frames;
     private bool _animating, _shown;
 
-    public IslandWindow(ILogger<IslandWindow> logger, SettingsStore store)
+    public IslandWindow(ILogger<IslandWindow> logger, SettingsStore store, INotificationSource source)
     {
         _logger = logger;
         _settings = store.Load();
+        _source = source;
         InitializeComponent();
         _window = new IslandWindowInterop(this);
         _displays = new DisplayService(_window, DispatcherQueue);
@@ -60,16 +69,40 @@ public sealed partial class IslandWindow : Window
         _controller.ExpandedChanged += OnExpandedChanged;
         _controller.StateChanged += OnStateChanged;
 
+        _media = new MediaSessionService(DispatcherQueue, logger);
+        _notifications = new NotificationQueue(new DispatcherDelayScheduler(DispatcherQueue));
+        var mediaPeek = new DispatcherDelayScheduler(DispatcherQueue);
+        _coordinator = new Coordinator(_controller, _notifications, mediaPeek, PointerInside);
+        Body.Attach(_media, _notifications);
+        Body.QuitRequested += Close;
+        _media.Changed += () =>
+        {
+            Body.Refresh(_settings); // first, so an opening island already holds the new content
+            _coordinator.MediaChanged(_media.Current, _settings);
+        };
+        _notifications.Changed += () =>
+        {
+            Body.Refresh(_settings);
+            _coordinator.NotificationsChanged(_settings);
+        };
+        source.Arrived += item =>
+        {
+            if (_settings.NotificationsEnabled)
+                _notifications.Add(item);
+        };
+        source.Removed += _notifications.Remove;
+        logger.LogInformation("package identity={Identity}", source is not UnavailableNotificationSource);
+
         _hotkey = new GlobalHotkey(_window.Handle, 'I');
         _hotkey.Pressed += OnHotkey;
         if (!_hotkey.Registered)
             _logger.LogWarning("Ctrl+Alt+I is in use by another program; keyboard toggle is off");
 
         // Render the content once, invisibly, so the first opening does not pay for it.
-        Details.Loaded += (_, _) =>
+        Body.Warmup.Loaded += (_, _) =>
         {
-            Details.Opacity = 0.01;
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Details.Opacity = _animator.ContentOpacity);
+            Body.Warmup.Opacity = 0.01;
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Body.Warmup.Opacity = _animator.ContentOpacity);
         };
 
         // XAML can miss the exit when the pointer leaves quickly, so check while open. Stopped otherwise.
@@ -89,6 +122,11 @@ public sealed partial class IslandWindow : Window
             _fullscreen.Dispose();
             _pointerWatch.Stop();
             scheduler.Cancel();
+            Body.Stop();
+            mediaPeek.Cancel();
+            source.Dispose();
+            _notifications.Clear();
+            _media.Dispose();
             CompositionTarget.Rendering -= OnFrame;
         };
 
@@ -110,6 +148,12 @@ public sealed partial class IslandWindow : Window
         _settings = settings;
         Pill.Background = new SolidColorBrush(IslandThemes.Background(settings.Theme));
         Apply();
+        _notifications.Duration = TimeSpan.FromSeconds(settings.NotificationSeconds);
+        if (!settings.NotificationsEnabled)
+            _notifications.Clear();
+        _media.SetEnabled(settings.MediaEnabled);
+        _source.SetEnabled(settings.NotificationsEnabled);
+        RefreshBody();
         if (_shown)
         {
             Position();
@@ -154,6 +198,15 @@ public sealed partial class IslandWindow : Window
             _controller.Send(IslandInput.Restore);
             _window.Show();
         }
+        Body.SetState(_controller.Expanded, _suppressed, ReducedMotion);
+    }
+
+    private bool ReducedMotion => _settings.ReduceMotion || !MotionPreference.AnimationsEnabled;
+
+    private void RefreshBody()
+    {
+        Body.SetState(_controller.Expanded, _suppressed, ReducedMotion);
+        Body.Refresh(_settings);
     }
 
     private void Position()
@@ -173,9 +226,18 @@ public sealed partial class IslandWindow : Window
 
     private void UpdateRegion() => _window.SetInteractiveRegion(CurrentRegion());
 
-    private void OnPointerOver(object sender, PointerRoutedEventArgs e) => _controller.Send(IslandInput.PointerEntered);
+    // XAML reports a pointer long gone when new content appears where it last saw one, so ask Windows.
+    private void OnPointerOver(object sender, PointerRoutedEventArgs e)
+    {
+        if (PointerInside())
+            _controller.Send(IslandInput.PointerEntered);
+    }
 
-    private void OnPointerExited(object sender, PointerRoutedEventArgs e) => _controller.Send(IslandInput.PointerExited);
+    private void OnPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (!Body.IsSeeking)
+            _controller.Send(IslandInput.PointerExited);
+    }
 
     private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
@@ -199,15 +261,15 @@ public sealed partial class IslandWindow : Window
             return;
 
         _window.TakeFocus();
-        QuitButton.Focus(FocusState.Keyboard);
+        Body.DefaultFocus.Focus(FocusState.Keyboard);
     }
-
-    private void OnQuit(object sender, RoutedEventArgs e) => Close();
 
     /// <summary>Only an open, unpinned island needs watching. Pinned and collapsed ones never poll.</summary>
     private void OnStateChanged(IslandState state)
     {
         _logger.LogInformation("state={State}", state);
+        // A card stays while the pointer is on the island.
+        _notifications.Hold(state is IslandState.Expanded);
         if (state is IslandState.Expanded or IslandState.ClosePending)
             _pointerWatch.Start();
         else
@@ -216,19 +278,25 @@ public sealed partial class IslandWindow : Window
 
     private void CheckPointer()
     {
+        if (!Body.IsSeeking) // a drag may wander outside
+            _controller.ReportPointer(PointerInside());
+    }
+
+    private bool PointerInside()
+    {
         if (IslandWindowInterop.CursorPosition is not var (x, y))
-            return;
+            return false;
 
         var region = CurrentRegion().Offset(_window.Bounds.X, _window.Bounds.Y);
-        _controller.ReportPointer(region.Contains(x, y));
+        return region.Contains(x, y);
     }
 
     private void OnExpandedChanged(bool expanded)
     {
         _logger.LogInformation("expanded={Expanded}", expanded);
-        bool reduced = _settings.ReduceMotion || !MotionPreference.AnimationsEnabled;
+        bool reduced = ReducedMotion;
         _animator.SetTarget(expanded, reduced);
-        Details.IsHitTestVisible = expanded;
+        Body.SetState(expanded, _suppressed, reduced);
         if (!expanded)
             _window.ReturnFocus();
 
@@ -272,6 +340,6 @@ public sealed partial class IslandWindow : Window
         Pill.Height = shape.Height;
         Pill.Margin = new Thickness(0, shape.TopGap, 0, 0);
         Pill.CornerRadius = new CornerRadius(shape.TopRadius, shape.TopRadius, shape.BottomRadius, shape.BottomRadius);
-        Details.Opacity = _animator.ContentOpacity;
+        Body.ApplyProgress(_animator.Progress, _animator.ContentOpacity);
     }
 }

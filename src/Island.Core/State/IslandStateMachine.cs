@@ -1,10 +1,11 @@
 namespace Island.Core.State;
 
-public enum IslandState { Collapsed, OpenPending, Expanded, ClosePending, Pinned, Hidden }
+public enum IslandState { Collapsed, OpenPending, Expanded, ClosePending, Pinned, Hidden, Peeking }
 
 public enum IslandInput
 {
     PointerEntered, PointerExited, OpenDelayElapsed, CloseDelayElapsed, TogglePin, Dismiss, Suppress, Restore,
+    Peek, EndPeek,
 }
 
 /// <summary>What the host should do with its single delay timer.</summary>
@@ -40,11 +41,18 @@ public sealed class IslandStateMachine
             (IslandState.ClosePending, IslandInput.PointerEntered) => (IslandState.Expanded, DelayRequest.Cancel),
             (IslandState.ClosePending, IslandInput.CloseDelayElapsed) => (IslandState.Collapsed, DelayRequest.None),
 
+            // Peeking is the app opening the island by itself. It never takes over from the user.
+            (IslandState.Collapsed, IslandInput.Peek) => (IslandState.Peeking, DelayRequest.None),
+            (IslandState.OpenPending, IslandInput.Peek) => (IslandState.Peeking, DelayRequest.Cancel),
+            (IslandState.Peeking, IslandInput.PointerEntered) => (IslandState.Expanded, DelayRequest.None),
+            (IslandState.Peeking, IslandInput.EndPeek) => (IslandState.Collapsed, DelayRequest.None),
+
             _ => (State, DelayRequest.None),
         };
 
         State = next;
-        bool expanded = next is IslandState.Expanded or IslandState.ClosePending or IslandState.Pinned;
+        bool expanded = next is IslandState.Expanded or IslandState.ClosePending or IslandState.Pinned
+            or IslandState.Peeking;
         return new Transition(next, expanded, delay);
     }
 }

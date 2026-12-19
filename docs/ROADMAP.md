@@ -58,3 +58,22 @@ window closes gave 0 bad exits in 16.
   working set, idle CPU 0 ms). Not checked by hand: a real Explorer restart,
   using every control by keyboard
 - [x] Keyboard access and reduced-motion support
+
+## Phase 2: media controls and notifications
+Plan: [Phase 2](superpowers/plans/2026-12-19-phase-2-media-notifications.md)
+
+- [x] M1: media session detection
+- [x] M2: Now Playing, collapsed and expanded
+- [x] M3: play, pause, previous, next, seek
+- [x] M4: Windows notifications, through an identity package
+  ([details](ARCHITECTURE.md#notifications)). Seen with a test toast on the
+  author's PC
+- [x] M5: media and notification priority (checked with made-up notifications)
+- [x] Settings for media and notifications
+
+Measured: about 200 ms of CPU per 10 s while collapsed and playing, none when
+idle, 88 MB private memory with media (68 MB private working set without).
+
+Not checked by hand: browsers, Spotify and other players (WhatsApp Desktop was
+seen being detected and accepting a seek), live streams, a second monitor,
+dragging the seek bar with a real pointer, holding a card by hovering it.

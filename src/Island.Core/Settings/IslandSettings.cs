@@ -4,6 +4,10 @@ public enum IslandMode { Pill, Notch }
 
 public enum IslandTheme { Black, Graphite }
 
+public enum MediaDisplay { PlayingAndPaused, PlayingOnly }
+
+public enum NotificationDisplay { ExpandIsland, StayCompact }
+
 /// <summary>Everything the user can configure. Offsets are in DIPs.</summary>
 public sealed record IslandSettings(
     int Version = IslandSettings.CurrentVersion,
@@ -13,7 +17,14 @@ public sealed record IslandSettings(
     int VerticalOffset = 0,
     string? MonitorId = null,
     bool HideInFullscreen = true,
-    bool ReduceMotion = false)
+    bool ReduceMotion = false,
+    bool MediaEnabled = true,
+    bool MediaAutoExpand = false,
+    MediaDisplay MediaDisplay = MediaDisplay.PlayingAndPaused,
+    bool NotificationsEnabled = true,
+    int NotificationSeconds = 5,
+    bool NotificationPreviews = true,
+    NotificationDisplay NotificationDisplay = NotificationDisplay.ExpandIsland)
 {
     public const int CurrentVersion = 1;
 }

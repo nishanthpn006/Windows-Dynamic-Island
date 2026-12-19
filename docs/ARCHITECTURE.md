@@ -61,3 +61,44 @@ dotnet build prototype/IslandPrototype -c Release
 App: `dotnet build Island.slnx -c Release`. Tests:
 `dotnet test --solution Island.slnx`. Desktop checks:
 `scripts/verify-island.ps1`. The prototype opts out of the root build settings.
+
+## Media
+`MediaSessionService` (Platform) follows
+`GlobalSystemMediaTransportControlsSessionManager` through its events; there is
+no polling. It reads on the UI thread, one read at a time, resubscribes from
+scratch when the session list changes, and takes one delayed second look when
+artwork is missing. Titles and artists are never logged.
+
+`MediaRules.Choose` (Core) prefers playing over paused, then the session already
+shown, then the one Windows calls current.
+
+## Content and priority
+`IslandContentView` lays out exactly one of idle, media or notification, so
+cards cannot overlap. A notification covers media; media returns when the queue
+empties. `Coordinator` (Core) opens the island for a new notification, or for a
+new track if asked to, using the `Peeking` state. A pinned or hovered island is
+never taken over.
+
+Continuous XAML animations cost about a third of a core on a 144 Hz display, so
+the playback bars step on a 150 ms timer, and only while visible.
+
+XAML can report the pointer at a position it left long ago when new content
+appears there, so hover is checked against the real cursor.
+
+## Notifications
+Probed unpackaged on Windows 11 build 26300:
+`UserNotificationListener.GetAccessStatus` returns `Allowed` and
+`GetNotificationsAsync` returns notifications, but subscribing to
+`NotificationChanged` throws `0x80070490`. Microsoft
+[requires the listener capability in the package manifest](https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/notification-listener),
+which needs package identity. Polling an undocumented path was rejected, so an
+unpackaged run uses `UnavailableNotificationSource`.
+
+The chosen route is a **package with external location**: `packaging/AppxManifest.xml`
+declares identity and the listener capability, `app.manifest` links the exe to it,
+and `scripts/register-identity.ps1` packs, signs and registers it for the current
+user, then deletes the signing key. Windows rejects the certificate from the
+per-user store (0x800B0109), so that one step is machine-wide and elevated.
+`-Remove` undoes it. Without registration the
+app runs as before. `WindowsNotificationSource` is used only when the process has
+identity, and asks Windows for consent from the UI thread.

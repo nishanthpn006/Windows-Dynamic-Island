@@ -1,11 +1,14 @@
 using Island.App.Island;
 using Island.App.Settings;
 using Island.Core.Diagnostics;
+using Island.Core.Notifications;
 using Island.Core.Settings;
+using Island.Platform.Windows.Notifications;
 using Island.Platform.Windows.Tray;
 using Island.Platform.Windows.Windowing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
 namespace Island.App;
@@ -33,6 +36,8 @@ public partial class App : Application
         _services = new ServiceCollection()
             .AddLogging(builder => builder.SetMinimumLevel(LogLevel.Information).AddProvider(new FileLoggerProvider(log)))
             .AddSingleton(new SettingsStore(data))
+            .AddSingleton(services => Notifications(
+                Environment.GetCommandLineArgs(), data, services.GetRequiredService<ILogger<App>>()))
             .AddSingleton<IslandWindow>()
             .BuildServiceProvider();
 
@@ -64,7 +69,8 @@ public partial class App : Application
         if (_settingsWindow is null)
         {
             _settingsWindow = new SettingsWindow(
-                _services!.GetRequiredService<SettingsStore>(), _window!.Displays, logger);
+                _services!.GetRequiredService<SettingsStore>(), _window!.Displays,
+                _services!.GetRequiredService<INotificationSource>().Access, logger);
             _settingsWindow.Closed += (_, _) =>
             {
                 _settingsWindow = null;
@@ -74,6 +80,16 @@ public partial class App : Application
         }
         _settingsWindow.Activate();
     }
+
+    /// <summary>
+    /// Windows only announces notifications to apps with package identity; see scripts/register-identity.ps1.
+    /// </summary>
+    private static INotificationSource Notifications(string[] args, string data, ILogger logger) =>
+        args.Contains("--test-notifications")
+            ? new TestNotificationSource(data, DispatcherQueue.GetForCurrentThread())
+            : WindowsNotificationSource.HasIdentity
+                ? new WindowsNotificationSource(DispatcherQueue.GetForCurrentThread(), logger)
+                : new UnavailableNotificationSource(NotificationAccess.NeedsPackageIdentity);
 
     /// <summary><c>--data-dir</c> redirects everything the app writes, for tests.</summary>
     private static string DataDirectory(string[] args)
