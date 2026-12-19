@@ -23,8 +23,9 @@ public sealed partial class SettingsWindow : Window
         {
             NotificationAccess.Available => "Notifications can be received.",
             NotificationAccess.Denied => "Windows has notification access switched off for this app.",
-            _ => "Windows notifications are not connected: Windows only announces them to packaged apps. "
-                + "These options take effect once that is added.",
+            NotificationAccess.Unsupported => "Windows could not provide notifications on this PC.",
+            _ => "Windows notifications are not connected. To connect them, run "
+                + "scripts\\register-identity.ps1 and start the app again.",
         };
         AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode;
 

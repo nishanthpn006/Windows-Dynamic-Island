@@ -33,6 +33,7 @@ public sealed partial class IslandWindow : Window
     private readonly DisplayPlacement _placement = new();
     private readonly FullscreenMonitor _fullscreen;
     private readonly MediaSessionService _media;
+    private readonly INotificationSource _source;
     private readonly NotificationQueue _notifications;
     private readonly Coordinator _coordinator;
     private bool _suppressed, _hiddenByUser;
@@ -47,6 +48,7 @@ public sealed partial class IslandWindow : Window
     {
         _logger = logger;
         _settings = store.Load();
+        _source = source;
         InitializeComponent();
         _window = new IslandWindowInterop(this);
         _displays = new DisplayService(_window, DispatcherQueue);
@@ -89,7 +91,7 @@ public sealed partial class IslandWindow : Window
                 _notifications.Add(item);
         };
         source.Removed += _notifications.Remove;
-        logger.LogInformation("notification access={Access}", source.Access);
+        logger.LogInformation("package identity={Identity}", source is not UnavailableNotificationSource);
 
         _hotkey = new GlobalHotkey(_window.Handle, 'I');
         _hotkey.Pressed += OnHotkey;
@@ -150,6 +152,7 @@ public sealed partial class IslandWindow : Window
         if (!settings.NotificationsEnabled)
             _notifications.Clear();
         _media.SetEnabled(settings.MediaEnabled);
+        _source.SetEnabled(settings.NotificationsEnabled);
         RefreshBody();
         if (_shown)
         {

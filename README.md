@@ -4,7 +4,7 @@ An interactive island at the top centre of the screen for Windows 11. It rests
 as a small black pill and expands when you point at it.
 
 > **Status: Phase 2.** The island, its settings and media controls work. Windows
-> notifications are not connected yet (see [below](#notifications)), and there is
+> notifications need a one-time registration (see [below](#notifications)); there is
 > no installer or release.
 
 ## What works today
@@ -19,7 +19,7 @@ as a small black pill and expands when you point at it.
 - Tray icon (Settings, Hide/Show, Quit) and a settings window
 - Now Playing for apps that use Windows media controls: artwork, title, artist,
   progress, play, pause, previous, next and seek
-- A notification card with queueing and dismissal, not yet fed by Windows
+- A notification card with queueing and dismissal
 
 Measured on one machine (1920x1080, 125% scaling, 144 Hz): about 440 ms per
 transition, typically 137-147 fps, no measurable idle CPU, and 44 MB private
@@ -31,9 +31,16 @@ real sleep/resume, fullscreen apps and Explorer restarts.
 ## Notifications
 
 Windows only tells an app that a notification arrived if the app has package
-identity, and this one is unpackaged. The card, queue and settings are built and
-tested with made-up notifications; no real Windows notification is shown until
-the app is given an identity. See [Architecture](docs/ARCHITECTURE.md#notifications).
+identity. To give the built app one, for your user account only:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\register-identity.ps1
+```
+
+This adds a self-signed certificate to your Trusted People store (its private key
+is deleted after signing) and registers a package pointing at the build folder.
+Run it with `-Remove` to undo both. See
+[Architecture](docs/ARCHITECTURE.md#notifications).
 
 ## Principles
 

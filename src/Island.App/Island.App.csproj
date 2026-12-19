@@ -9,6 +9,8 @@
     <UseWinUI>true</UseWinUI>
     <!-- Unpackaged, using the installed Windows App Runtime. -->
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- With package identity the runtime comes from the package manifest instead. -->
+    <WindowsAppSdkBootstrapAutoInitializeOptions_OnPackageIdentity_NoOp>true</WindowsAppSdkBootstrapAutoInitializeOptions_OnPackageIdentity_NoOp>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
   </PropertyGroup>

@@ -91,14 +91,12 @@ Probed unpackaged on Windows 11 build 26300:
 `GetNotificationsAsync` returns notifications, but subscribing to
 `NotificationChanged` throws `0x80070490`. Microsoft
 [requires the listener capability in the package manifest](https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/notification-listener),
-which needs package identity. Polling an undocumented path was rejected, so the
-app ships `UnavailableNotificationSource`.
+which needs package identity. Polling an undocumented path was rejected, so an
+unpackaged run uses `UnavailableNotificationSource`.
 
-Connecting real notifications needs a decision:
-1. **Package with external location** (keeps the unpackaged build layout): a
-   small signed identity package registered next to the app. Signing for
-   personal use means trusting a self-signed certificate on the machine.
-2. **Full MSIX packaging:** changes how the app is built, installed and updated.
-3. **Stay unpackaged:** no real notifications.
-
-Either of the first two only has to supply an `INotificationSource`.
+The chosen route is a **package with external location**: `packaging/AppxManifest.xml`
+declares identity and the listener capability, `app.manifest` links the exe to it,
+and `scripts/register-identity.ps1` packs, signs and registers it for the current
+user, then deletes the signing key. `-Remove` undoes it. Without registration the
+app runs as before. `WindowsNotificationSource` is used only when the process has
+identity, and asks Windows for consent from the UI thread.

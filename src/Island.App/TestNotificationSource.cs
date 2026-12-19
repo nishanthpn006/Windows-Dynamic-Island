@@ -26,6 +26,7 @@ internal sealed class TestNotificationSource : INotificationSource
     }
 
     public NotificationAccess Access => NotificationAccess.Available;
+    public void SetEnabled(bool enabled) { }
     public event Action<NotificationItem>? Arrived;
     public event Action<uint>? Removed;
 

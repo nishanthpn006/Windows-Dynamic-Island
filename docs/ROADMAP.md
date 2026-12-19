@@ -65,9 +65,9 @@ Plan: [Phase 2](superpowers/plans/2026-12-19-phase-2-media-notifications.md)
 - [x] M1: media session detection
 - [x] M2: Now Playing, collapsed and expanded
 - [x] M3: play, pause, previous, next, seek
-- [ ] M4: Windows notifications. Card, queue, dismissal and settings are done;
-  there is no Windows source until the packaging decision
-  ([details](ARCHITECTURE.md#notifications))
+- [ ] M4: Windows notifications. Card, queue, settings, identity package and
+  Windows source are written; not yet registered or seen with a real
+  notification ([details](ARCHITECTURE.md#notifications))
 - [x] M5: media and notification priority (checked with made-up notifications)
 - [x] Settings for media and notifications
 

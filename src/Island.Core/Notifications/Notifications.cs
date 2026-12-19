@@ -12,6 +12,8 @@ public enum NotificationAccess { Available, Denied, NeedsPackageIdentity, Unsupp
 public interface INotificationSource : IDisposable
 {
     NotificationAccess Access { get; }
+    /// <summary>Off means not listening at all.</summary>
+    void SetEnabled(bool enabled);
     event Action<NotificationItem>? Arrived;
     event Action<uint>? Removed;
 }
@@ -20,6 +22,7 @@ public interface INotificationSource : IDisposable
 public sealed class UnavailableNotificationSource(NotificationAccess access) : INotificationSource
 {
     public NotificationAccess Access => access;
+    public void SetEnabled(bool enabled) { }
     public event Action<NotificationItem>? Arrived { add { } remove { } }
     public event Action<uint>? Removed { add { } remove { } }
     public void Dispose() { }
