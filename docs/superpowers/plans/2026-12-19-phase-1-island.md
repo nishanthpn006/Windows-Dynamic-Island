@@ -107,7 +107,7 @@ class SettingsStore { SettingsStore(string directory); IslandSettings Load(); vo
 
 - [ ] Failing tests: pill at 0 is 200x36, gap 8, radii 18/18; at 1 is 420x160, radii 32/32. Notch at 0 has gap 0, radii 0/18; at 1 radii 0/32. Region is centred and contains the shape at scales 1.0, 1.25, 1.5 and 2.0.
 - [ ] Apply shape and theme (Black `#000000`, Graphite `#1C1C1E`); react to `SettingsStore.Changed` without restart.
-- [ ] Manual: edit `settings.json` to each mode and theme; notch touches the top edge with no seam.
+- [ ] Manual: edit `settings.json` to each mode and theme, restarting each time (the store does not watch the file); notch touches the top edge with no seam.
 
 ### M5: Animation and interaction refinement
 

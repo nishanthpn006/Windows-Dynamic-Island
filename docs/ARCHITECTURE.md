@@ -32,6 +32,10 @@ a late tick crashes the process on exit.
 While the island is open, the pointer position is checked every 250 ms because
 XAML can miss the exit event. Nothing runs while it is collapsed.
 
+Settings are in `settings.json` with choices stored by name. Writes go to a
+temporary file and are swapped in. A file that cannot be understood is renamed
+to `settings.json.bad` and defaults apply.
+
 Data is written under `%LOCALAPPDATA%\WindowsDynamicIsland`; `--data-dir`
 overrides it.
 
