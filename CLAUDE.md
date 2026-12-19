@@ -37,3 +37,5 @@ The Dynamic Island is the central feature of this project.
 - Ask for approval before major architectural changes.
 
 The first milestone is a polished, functional Windows Dynamic Island — not a collection of unfinished features.
+
+Always use /token-efficiency - skills in the chat 
