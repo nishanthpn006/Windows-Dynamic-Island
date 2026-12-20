@@ -12,13 +12,35 @@
     <Grid>
         <local:CompactView x:Name="Compact" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" />
         <!-- Always laid out at the expanded size, so opening does not measure it for the first time. -->
-        <Grid x:Name="Details" Width="420" Height="160" Opacity="0" IsHitTestVisible="False">
-            <Grid x:Name="Panels">
+        <Grid x:Name="Details" Width="420" Height="192" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel x:Name="Tabs" PreviewKeyDown="OnTabKey" Height="32" Orientation="Horizontal" Spacing="4" Padding="0,6,0,0"
+                        HorizontalAlignment="Center">
+                <ToggleButton x:Name="HomeTab" Content="Home" Tag="Home" FontSize="12" Height="26" Padding="12,0"
+                              BorderThickness="0" Click="OnTab" />
+                <ToggleButton x:Name="ClipboardTab" Content="Clipboard" Tag="Clipboard" FontSize="12" Height="26"
+                              Padding="12,0" BorderThickness="0" Click="OnTab" />
+                <ToggleButton x:Name="FilesTab" Content="Files" Tag="Files" FontSize="12" Height="26" Padding="12,0"
+                              BorderThickness="0" Click="OnTab" />
+                <ToggleButton x:Name="ControlsTab" Content="Controls" Tag="Controls" FontSize="12" Height="26"
+                              Padding="12,0" BorderThickness="0" Click="OnTab" />
+                <ToggleButton x:Name="NotificationsTab" Content="Notifications" Tag="Notifications" FontSize="12"
+                              Height="26" Padding="12,0" BorderThickness="0" Click="OnTab" />
+            </StackPanel>
+            <Grid x:Name="Panels" Grid.Row="1">
                 <StackPanel x:Name="Idle" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
                     <TextBlock Text="Dynamic Island" FontSize="16" HorizontalAlignment="Center" />
                     <Button x:Name="QuitButton" Content="Quit" HorizontalAlignment="Center" Click="OnQuit" />
                 </StackPanel>
                 <local:MediaView x:Name="Media" Visibility="Collapsed" />
+                <local:ClipboardView x:Name="Clips" Visibility="Collapsed" />
+                <local:ShelfView x:Name="Files" Visibility="Collapsed" />
+                <local:ControlsView x:Name="Controls" Visibility="Collapsed" />
+                <TextBlock x:Name="NoNotifications" Text="No notifications waiting." Opacity="0.8" Visibility="Collapsed"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <local:NotificationView x:Name="Card" Visibility="Collapsed" />
             </Grid>
         </Grid>

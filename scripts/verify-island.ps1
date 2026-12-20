@@ -162,10 +162,10 @@ try {
     Assert-That 'first opening has no frame gap over 33 ms' ($first -le 33) "($first ms)"
 
     Move-Pointer $cx (Px 26); Wait-Pumping 900
-    Move-Pointer $cx (Px (20 + $gap)); Invoke-Click; Wait-Pumping 300
+    Move-Pointer $cx (Px (52 + $gap)); Invoke-Click; Wait-Pumping 300
     [U]::SetCursorPos($away[0], $away[1]) | Out-Null; Wait-Pumping 1200
     Assert-That 'a click pins the island open' ((Get-LastState) -eq 'Pinned') "($(Get-LastState))"
-    Move-Pointer $cx (Px (20 + $gap)); Invoke-Click; Wait-Pumping 300
+    Move-Pointer $cx (Px (52 + $gap)); Invoke-Click; Wait-Pumping 300
     [U]::SetCursorPos($away[0], $away[1]) | Out-Null; Wait-Pumping 1200
     Assert-That 'a second click unpins and it closes' ((Get-LastState) -eq 'Collapsed') "($(Get-LastState))"
 
@@ -285,7 +285,7 @@ try {
     Assert-That 'taskbar work area unchanged' ((Get-WorkArea) -eq $workArea) "($workArea)"
 
     Move-Pointer $cx (Px 26); Wait-Pumping 900
-    Move-Pointer $cx (Px (99 + $gap)); Wait-Pumping 200
+    Move-Pointer $cx (Px (131 + $gap)); Wait-Pumping 200
     [U]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [U]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
     # Keep pumping: closing can wait on this script's own test window.
     $sw = [Diagnostics.Stopwatch]::StartNew()

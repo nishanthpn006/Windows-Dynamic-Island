@@ -28,6 +28,23 @@
             <NumberBox x:Name="NotificationSeconds" Header="Dismiss after (seconds)" SpinButtonPlacementMode="Inline"
                        Minimum="2" Maximum="30" SmallChange="1" ValueChanged="OnNumberChanged" />
             <ComboBox x:Name="NotificationShows" Header="When one arrives" HorizontalAlignment="Stretch" SelectionChanged="OnChanged" />
+            <TextBlock Text="Clipboard" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <ToggleSwitch x:Name="ClipboardEnabled" Header="Keep a history of what you copy" Toggled="OnChanged" />
+            <ToggleSwitch x:Name="ClipboardText" Header="Record text" Toggled="OnChanged" />
+            <ToggleSwitch x:Name="ClipboardImages" Header="Record images" Toggled="OnChanged" />
+            <ToggleSwitch x:Name="ClipboardExcludeSensitive" Header="Skip card numbers and private keys" Toggled="OnChanged" />
+            <NumberBox x:Name="ClipboardLimit" Header="Entries to keep (pinned not counted)" SpinButtonPlacementMode="Inline"
+                       Minimum="10" Maximum="200" SmallChange="10" ValueChanged="OnNumberChanged" />
+            <Button x:Name="ClearClipboard" Content="Erase clipboard history" Click="OnClearClipboard" />
+            <TextBlock Text="File shelf" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <ToggleSwitch x:Name="ShelfPersist" Header="Remember the shelf after restarting" Toggled="OnChanged" />
+            <ToggleSwitch x:Name="ShelfThumbnails" Header="Show file pictures and icons" Toggled="OnChanged" />
+            <Button x:Name="ClearShelf" Content="Clear the shelf" Click="OnClearShelf" />
+            <TextBlock Text="Quick controls" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <ToggleSwitch x:Name="ShowVolume" Header="Show volume" Toggled="OnChanged" />
+            <ToggleSwitch x:Name="ShowBrightness" Header="Show brightness" Toggled="OnChanged" />
+            <TextBlock Text="Shortcuts to show" />
+            <StackPanel x:Name="ShortcutChoices" />
             <Button x:Name="Restore" Content="Restore defaults" Click="OnRestoreDefaults" />
             <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap"
                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"

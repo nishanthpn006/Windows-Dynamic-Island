@@ -1,3 +1,4 @@
+using Island.Core.Controls;
 using Island.Core.Display;
 using Island.Core.Notifications;
 using Island.Core.Settings;
@@ -12,11 +13,18 @@ public sealed partial class SettingsWindow : Window
 {
     private readonly SettingsStore _store;
     private readonly ILogger _logger;
+    private readonly Action _clearClipboard;
+    private readonly Action _clearShelf;
     private bool _loading;
 
-    public SettingsWindow(SettingsStore store, IReadOnlyList<DisplayInfo> displays, NotificationAccess access, ILogger logger)
+    public SettingsWindow(SettingsStore store, IReadOnlyList<DisplayInfo> displays, NotificationAccess access,
+        Action clearClipboard, Action clearShelf, ILogger logger)
     {
         _store = store;
+        _clearClipboard = clearClipboard;
+        _clearShelf = clearShelf;
+        store.Changed += OnSaved;
+        Closed += (_, _) => store.Changed -= OnSaved;
         _logger = logger;
         InitializeComponent();
         NotificationStatus.Text = access switch
@@ -73,12 +81,56 @@ public sealed partial class SettingsWindow : Window
         NotificationSeconds.Value = settings.NotificationSeconds;
         NotificationShows.ItemsSource = new[] { "Open the island", "Stay compact" };
         NotificationShows.SelectedIndex = (int)settings.NotificationDisplay;
+        ClipboardEnabled.IsOn = settings.ClipboardEnabled;
+        ClipboardText.IsOn = settings.ClipboardText;
+        ClipboardImages.IsOn = settings.ClipboardImages;
+        ClipboardExcludeSensitive.IsOn = settings.ClipboardExcludeSensitive;
+        ClipboardLimit.Value = settings.ClipboardLimit;
+        ShelfPersist.IsOn = settings.ShelfPersist;
+        ShelfThumbnails.IsOn = settings.ShelfThumbnails;
+        ShowVolume.IsOn = settings.ShowVolume;
+        ShowBrightness.IsOn = settings.ShowBrightness;
+        ShortcutChoices.Children.Clear();
+        foreach (var shortcut in Shortcuts.All)
+        {
+            var box = new CheckBox
+            {
+                Content = shortcut.Label,
+                Tag = shortcut.Id,
+                IsChecked = settings.HiddenShortcuts?.Contains(shortcut.Id) != true,
+            };
+            box.Checked += OnChanged;
+            box.Unchecked += OnChanged;
+            ShortcutChoices.Children.Add(box);
+        }
         _loading = false;
     }
 
     private void OnChanged(object sender, RoutedEventArgs e) => Save();
 
     private void OnNumberChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => Save();
+
+    private void OnClearClipboard(object sender, RoutedEventArgs e)
+    {
+        if ((string)ClearClipboard.Content == "Erase clipboard history")
+        {
+            ClearClipboard.Content = "Confirm: erase everything";
+            return;
+        }
+        _clearClipboard();
+        ClearClipboard.Content = "Erase clipboard history";
+    }
+
+    private void OnClearShelf(object sender, RoutedEventArgs e) => _clearShelf();
+
+    /// <summary>The island can turn clipboard history on; without this the next save here would undo it.</summary>
+    private void OnSaved(IslandSettings settings)
+    {
+        bool loading = _loading;
+        _loading = true;
+        ClipboardEnabled.IsOn = settings.ClipboardEnabled;
+        _loading = loading;
+    }
 
     private void OnRestoreDefaults(object sender, RoutedEventArgs e)
     {
@@ -110,7 +162,18 @@ public sealed partial class SettingsWindow : Window
                 NotificationsEnabled: NotificationsEnabled.IsOn,
                 NotificationSeconds: Number(NotificationSeconds, 5),
                 NotificationPreviews: NotificationPreviews.IsOn,
-                NotificationDisplay: (NotificationDisplay)NotificationShows.SelectedIndex));
+                NotificationDisplay: (NotificationDisplay)NotificationShows.SelectedIndex,
+                ClipboardEnabled: ClipboardEnabled.IsOn,
+                ClipboardText: ClipboardText.IsOn,
+                ClipboardImages: ClipboardImages.IsOn,
+                ClipboardLimit: Number(ClipboardLimit, 50),
+                ClipboardExcludeSensitive: ClipboardExcludeSensitive.IsOn,
+                ShelfPersist: ShelfPersist.IsOn,
+                ShelfThumbnails: ShelfThumbnails.IsOn,
+                ShowVolume: ShowVolume.IsOn,
+                ShowBrightness: ShowBrightness.IsOn,
+                HiddenShortcuts: [.. ShortcutChoices.Children.OfType<CheckBox>()
+                    .Where(b => b.IsChecked != true).Select(b => (string)b.Tag)]));
             Error.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

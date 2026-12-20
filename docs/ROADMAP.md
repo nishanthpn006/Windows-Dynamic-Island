@@ -27,7 +27,7 @@ launch after a build also took longer than 3.5 s to appear.
 Multiple monitors, DPI or resolution changes, sleep/resume, fullscreen apps,
 Explorer restart, battery saver.
 
-## Phase 1: island foundation (next)
+## Phase 1: island foundation
 Plan: [Phase 1 milestones](superpowers/plans/2026-12-19-phase-1-island.md)
 
 - [x] M1: solution, island state machine and spring (23 unit tests pass)
@@ -84,3 +84,28 @@ installed), browsers and Spotify as players (WhatsApp Desktop was seen being
 detected and accepting a seek), live streams, a second monitor or other scaling,
 dragging the seek bar with a real pointer, holding a card by hovering it, and
 `register-identity.ps1 -Remove`.
+
+## Phase 3: clipboard, file shelf and quick controls
+Plan: [Phase 3](superpowers/plans/2026-12-20-phase-3-clipboard-shelf-controls.md)
+
+- [x] M1: encrypted clipboard history with search, pin and exclusions
+- [x] M2: file shelf with drag and drop and a file picker
+- [x] M3: volume, mute, brightness and shortcuts into Windows
+- [x] M4: five tabs, keyboard navigation and notification cards over tabs
+- [x] M5: save failures shown, settings kept in step, shelf clear in settings
+- [x] M6: desktop checks in `scripts/verify-phase3.ps1`
+
+Measured (2026-12-20, same PC): 0 ms CPU over 10 s while closed; 51.9 MB private
+working set before first opening and 58.8 MB after visiting every tab; handles
+and private memory flat over 225 open and close cycles; about 440 ms per
+transition and per tab size change.
+
+Known limits: files cannot be dragged back out of the shelf; brightness on a
+laptop panel only works when the island is on the primary display; an already
+open settings window reflects only the clipboard switch if settings change
+elsewhere.
+
+Not verified: dragging from File Explorer (a test window stood in for it), an
+external monitor's brightness, changing the output device while the Controls tab
+is open, a second monitor, high contrast, and a screen reader by hand. One drag
+test run had its drop refused; three later runs passed and the cause is unknown.

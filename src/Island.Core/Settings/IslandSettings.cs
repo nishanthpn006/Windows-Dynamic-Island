@@ -24,7 +24,17 @@ public sealed record IslandSettings(
     bool NotificationsEnabled = true,
     int NotificationSeconds = 5,
     bool NotificationPreviews = true,
-    NotificationDisplay NotificationDisplay = NotificationDisplay.ExpandIsland)
+    NotificationDisplay NotificationDisplay = NotificationDisplay.ExpandIsland,
+    bool ClipboardEnabled = false,
+    bool ClipboardText = true,
+    bool ClipboardImages = true,
+    int ClipboardLimit = 50,
+    bool ClipboardExcludeSensitive = true,
+    bool ShelfPersist = true,
+    bool ShelfThumbnails = true,
+    bool ShowVolume = true,
+    bool ShowBrightness = true,
+    IReadOnlyList<string>? HiddenShortcuts = null)
 {
     public const int CurrentVersion = 1;
 }

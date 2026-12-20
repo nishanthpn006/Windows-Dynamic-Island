@@ -3,7 +3,8 @@
 An interactive island at the top centre of the screen for Windows 11. It rests
 as a small black pill and expands when you point at it.
 
-> **Status: Phase 2.** The island, its settings and media controls work. Windows
+> **Status: Phase 3.** The island, media controls, clipboard history, file shelf
+> and quick controls work. Windows
 > notifications need a one-time registration (see [below](#notifications)); there is
 > no installer or release.
 
@@ -20,9 +21,18 @@ as a small black pill and expands when you point at it.
 - Now Playing for apps that use Windows media controls: artwork, title, artist,
   progress, play, pause, previous, next and seek
 - A notification card with queueing and dismissal
+- Clipboard history with search and pinning, encrypted on this PC, off until you
+  turn it on
+- A file shelf: drop or pick files, open them later; originals are never touched
+- Volume, mute and brightness, and buttons that open parts of Windows Settings
+- Tabs, also reachable with Ctrl+Tab and the arrow keys
+
+Clipboard history is best effort about secrets: copies that apps mark as private,
+private keys and card numbers are skipped, but not every password can be
+recognised. See [Architecture](docs/ARCHITECTURE.md#clipboard).
 
 Measured on one machine (1920x1080, 125% scaling, 144 Hz): about 440 ms per
-transition, typically 137-147 fps, no measurable idle CPU, and 44 MB private
+transition, typically 137-147 fps, no measurable idle CPU, and 52-59 MB private
 working set. Details and limits are in the [roadmap](docs/ROADMAP.md).
 
 **Not yet verified:** multiple monitors, real scaling or resolution changes,
@@ -88,12 +98,13 @@ setting is off, or when `ReduceMotion` is `true` in Settings.
 | `src/Island.Core` | Platform-independent behaviour |
 | `scripts/verify-island.ps1` | Checks the built app on the desktop |
 | `scripts/verify-media.ps1` | Checks media and notification behaviour with `scripts/media-test-player` |
+| `scripts/verify-phase3.ps1` | Checks clipboard, shelf, controls and tabs |
 | `tests/Island.Core.Tests` | Unit tests: `dotnet test --solution Island.slnx` |
 | `docs/ARCHITECTURE.md` | Design and window technique |
 | `docs/ROADMAP.md` | Progress and measurements |
 
-`main` holds the stable baseline. Phase 2 work happens on
-`feature/phase-2-media-notifications`.
+`main` holds the stable baseline. Phase 3 work happens on
+`feature/phase-3-clipboard-shelf-controls`.
 
 ## Licence
 

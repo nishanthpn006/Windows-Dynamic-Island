@@ -1,7 +1,7 @@
 namespace Island.Core.Animation;
 
-/// <summary>Damped spring driving a 0..1 expansion value. Retargetable mid-flight.</summary>
-public sealed class Spring
+/// <summary>Damped spring, retargetable mid-flight. <paramref name="unit"/> is the scale of the value: 1 for 0..1.</summary>
+public sealed class Spring(double unit = 1)
 {
     private const double Stiffness = 420;
     private const double DampingRatio = 0.82;
@@ -27,7 +27,7 @@ public sealed class Spring
             Value += _velocity * h;
         }
 
-        if (Math.Abs(Target - Value) < 0.001 && Math.Abs(_velocity) < 0.02)
+        if (Math.Abs(Target - Value) < 0.001 * unit && Math.Abs(_velocity) < 0.02 * unit)
         {
             Value = Target;
             _velocity = 0;

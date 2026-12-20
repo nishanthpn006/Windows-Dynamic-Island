@@ -31,9 +31,11 @@ unknown). It takes the place back when the foreground window changes or it
 opens, and logs a warning so that the next occurrence can be traced.
 
 ## Solution layout
-- `src/Island.Core`: state machine, controller, layout, spring, log file. No
+- `src/Island.Core`: state machine, controller, layout, spring, log file,
+  clipboard, shelf and control rules. No
   Windows or UI dependencies; covered by `tests/Island.Core.Tests`.
-- `src/Island.Platform.Windows`: window interop, backdrop, single instance.
+- `src/Island.Platform.Windows`: window interop, backdrop, single instance,
+  clipboard, DPAPI, shell files, volume and brightness.
 - `src/Island.App`: draws what Core decides, and the settings window.
   `TrayIcon` (platform) owns a hidden window, so it hears `TaskbarCreated`.
 
@@ -88,6 +90,34 @@ the playback bars step on a 150 ms timer, and only while visible.
 
 XAML can report the pointer at a position it left long ago when new content
 appears there, so hover is checked against the real cursor.
+
+## Tabs
+The open island has Home, Clipboard, Files, Controls and Notifications tabs.
+`TabSelection` (Core) remembers the user's tab; an island that opened by itself
+shows Home. A notification card covers whichever tab is showing, and waits while
+the user is typing, dragging or picking files. Those also `Hold` the state
+machine, so the island does not close under them. Views follow their data only
+while they can be seen.
+
+## Clipboard
+`WindowsClipboard` (Platform) listens with `AddClipboardFormatListener` and reads
+200 ms after a change, because reading at once makes other programs' copies fail.
+`ClipboardRules` (Core) drops content that other apps mark as private, private
+keys, card numbers and oversized items. These are best-effort checks, not a
+guarantee. History is off until turned on. Each entry is one file encrypted with
+DPAPI for the Windows user, so other users cannot read it; programs running as
+the same user can. Nothing is sent anywhere or logged.
+
+## File shelf
+`FileShelf` (Core) holds paths only; original files are never moved, renamed,
+changed or deleted. A drop is accepted as a link, or else a copy, never a move.
+The paths are kept in `shelf.json`, which is not encrypted.
+
+## Quick controls
+Volume and mute use Core Audio and follow changes made elsewhere while the tab is
+visible. Brightness uses DDC/CI, or the laptop panel driver (`\\.\LCD`) when the
+island is on the primary display. The buttons below open parts of Windows and
+show no on or off state, because the app does not change those settings.
 
 ## Notifications
 Probed unpackaged on Windows 11 build 26300:

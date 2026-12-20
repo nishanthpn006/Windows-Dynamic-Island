@@ -7,6 +7,7 @@ using Island.Core.Display;
 using Island.Core.Layout;
 using Island.Core.Settings;
 using Island.Core.State;
+using Island.Platform.Windows.Controls;
 using Island.Platform.Windows.Display;
 using Island.Platform.Windows.Fullscreen;
 using Island.Platform.Windows.Input;
@@ -36,6 +37,12 @@ public sealed partial class IslandWindow : Window
     private readonly INotificationSource _source;
     private readonly NotificationQueue _notifications;
     private readonly Coordinator _coordinator;
+    private readonly ClipboardFeature _clipboard;
+    private readonly ShelfFeature _shelf;
+    private readonly AudioService _audio = new();
+    private bool _picking;
+    private readonly HoldSet _holds = new();
+    private readonly SettingsStore _store;
     private bool _suppressed, _hiddenByUser;
     private readonly Stopwatch _clock = new();
     private IslandSettings _settings;
@@ -43,11 +50,13 @@ public sealed partial class IslandWindow : Window
     private double _lastFrame, _longestGap;
     private int _frames;
     private bool _animating, _shown;
+    private readonly Spring _height = new(unit: 200); // pixels
 
-    public IslandWindow(ILogger<IslandWindow> logger, SettingsStore store, INotificationSource source)
+    public IslandWindow(ILogger<IslandWindow> logger, SettingsStore store, INotificationSource source, DataDirectory data)
     {
         _logger = logger;
         _settings = store.Load();
+        _store = store;
         _source = source;
         InitializeComponent();
         _window = new IslandWindowInterop(this);
@@ -76,6 +85,15 @@ public sealed partial class IslandWindow : Window
         _coordinator = new Coordinator(_controller, _notifications, mediaPeek, PointerInside);
         Body.Attach(_media, _notifications);
         Body.QuitRequested += Close;
+        _clipboard = new ClipboardFeature(data.Path, logger, DispatcherQueue);
+        Body.Clipboard.Attach(_clipboard);
+        Body.Clipboard.TurnOnRequested += TurnOnClipboard;
+        Body.HeightChanged += OnHeightChanged;
+        HoldWhileTyping(Body.Clipboard.SearchBox);
+        _shelf = new ShelfFeature(data.Path, logger);
+        Body.Shelf.Attach(_shelf);
+        Body.Shelf.AddRequested += PickFiles;
+        Body.QuickControls.Attach(_audio, () => DisplayPlacement.Choose(_displays.Displays, _settings));
         _media.Changed += () =>
         {
             Body.Refresh(_settings); // first, so an opening island already holds the new content
@@ -126,6 +144,8 @@ public sealed partial class IslandWindow : Window
             Body.Stop();
             mediaPeek.Cancel();
             source.Dispose();
+            _clipboard.Dispose();
+            _audio.Dispose();
             _notifications.Clear();
             _media.Dispose();
             CompositionTarget.Rendering -= OnFrame;
@@ -154,6 +174,10 @@ public sealed partial class IslandWindow : Window
             _notifications.Clear();
         _media.SetEnabled(settings.MediaEnabled);
         _source.SetEnabled(settings.NotificationsEnabled);
+        _clipboard.Apply(settings);
+        _shelf.Apply(settings);
+        Body.QuickControls.Show(settings);
+        Body.Clipboard.SetEnabled(settings.ClipboardEnabled);
         RefreshBody();
         if (_shown)
         {
@@ -166,6 +190,39 @@ public sealed partial class IslandWindow : Window
     }
 
     public bool HiddenByUser => _hiddenByUser;
+
+    public void ClearClipboard() => _clipboard.Clear();
+
+    public void ClearShelf() => _shelf.Shelf.Clear();
+
+    private void TurnOnClipboard()
+    {
+        try
+        {
+            _store.Save(_settings with { ClipboardEnabled = true });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(e, "Settings could not be saved");
+        }
+    }
+
+    /// <summary>The island never takes the keyboard by itself; clicking a text box asks for it.</summary>
+    private void HoldWhileTyping(Microsoft.UI.Xaml.Controls.TextBox box)
+    {
+        box.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) =>
+        {
+            _window.TakeFocus();
+            box.Focus(FocusState.Pointer);
+        }), true);
+        box.GotFocus += (_, _) => Hold(HoldReason.Typing);
+        box.LostFocus += (_, _) => Release(HoldReason.Typing);
+        Activated += (_, e) =>
+        {
+            if (e.WindowActivationState == WindowActivationState.Deactivated && !_picking)
+                Release(HoldReason.Typing);
+        };
+    }
 
     public IReadOnlyList<DisplayInfo> Displays => _displays.Displays;
 
@@ -233,7 +290,8 @@ public sealed partial class IslandWindow : Window
 
     /// <summary>Full size while open or moving, so nothing is clipped mid-transition.</summary>
     private PixelRect CurrentRegion() => IslandLayout.Region(
-        IslandLayout.Shape(_settings.Mode, _controller.Expanded || _animating ? 1 : 0), _window.Bounds, _window.Scale);
+        IslandLayout.Shape(_settings.Mode, _controller.Expanded || _animating ? 1 : 0, _animating ? Math.Max(_height.Value, _height.Target) : Body.ExpandedHeight),
+        _window.Bounds, _window.Scale);
 
     private void UpdateRegion() => _window.SetInteractiveRegion(CurrentRegion());
 
@@ -279,6 +337,12 @@ public sealed partial class IslandWindow : Window
     private void OnStateChanged(IslandState state)
     {
         _logger.LogInformation("state={State}", state);
+        Body.SetPeeking(state == IslandState.Peeking);
+        if (state is IslandState.Collapsed or IslandState.Hidden)
+        {
+            _holds.Clear();
+            Body.SetBusy(false);
+        }
         // A card stays while the pointer is on the island.
         _notifications.Hold(state is IslandState.Expanded);
         if (state is IslandState.Expanded or IslandState.ClosePending)
@@ -306,6 +370,8 @@ public sealed partial class IslandWindow : Window
     {
         _logger.LogInformation("expanded={Expanded}", expanded);
         bool reduced = ReducedMotion;
+        if (expanded && !_animating)
+            _height.Snap(Body.ExpandedHeight);
         _animator.SetTarget(expanded, reduced);
         Body.SetState(expanded, _suppressed, reduced);
         if (expanded)
@@ -313,16 +379,61 @@ public sealed partial class IslandWindow : Window
         else
             _window.ReturnFocus();
 
-        if (!_animating)
+        StartFrames();
+        Apply();
+        UpdateRegion();
+    }
+
+    private void StartFrames()
+    {
+        if (_animating)
+            return;
+        _animating = true;
+        _frames = 0;
+        _lastFrame = _longestGap = 0;
+        _clock.Restart();
+        CompositionTarget.Rendering += OnFrame; // subscribed only while moving
+    }
+
+    /// <summary>Another tab, or a card, needs a different size. Moves there only if that can be seen.</summary>
+    private void OnHeightChanged()
+    {
+        if (_controller.Expanded && !_suppressed && !ReducedMotion)
         {
-            _animating = true;
-            _frames = 0;
-            _lastFrame = _longestGap = 0;
-            _clock.Restart();
-            CompositionTarget.Rendering += OnFrame; // subscribed only while moving
+            _height.Target = Body.ExpandedHeight;
+            StartFrames();
+        }
+        else
+        {
+            _height.Snap(Body.ExpandedHeight);
         }
         Apply();
         UpdateRegion();
+    }
+
+    private void Hold(HoldReason reason)
+    {
+        _holds.Add(reason);
+        _controller.Send(IslandInput.Hold);
+        Body.SetBusy(true);
+    }
+
+    private void Release(HoldReason reason)
+    {
+        if (!_holds.Remove(reason))
+            return;
+        _controller.Send(IslandInput.Release);
+        Body.SetBusy(false);
+    }
+
+    private void OnPreviewKey(object sender, KeyRoutedEventArgs e)
+    {
+        var control = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control);
+        if (e.Key != VirtualKey.Tab || !control.HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down))
+            return;
+        var shift = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift);
+        Body.MoveTab(shift.HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down) ? -1 : 1);
+        e.Handled = true;
     }
 
     private void OnFrame(object? sender, object e)
@@ -334,9 +445,10 @@ public sealed partial class IslandWindow : Window
             _longestGap = Math.Max(_longestGap, delta);
 
         _animator.Advance(delta);
+        _height.Advance(delta);
         Apply();
 
-        if (!_animator.IsSettled)
+        if (!_animator.IsSettled || !_height.IsSettled)
             return;
 
         CompositionTarget.Rendering -= OnFrame;
@@ -348,7 +460,7 @@ public sealed partial class IslandWindow : Window
 
     private void Apply()
     {
-        var shape = IslandLayout.Shape(_settings.Mode, _animator.Progress);
+        var shape = IslandLayout.Shape(_settings.Mode, _animator.Progress, _height.Value);
         Pill.Width = shape.Width;
         Pill.Height = shape.Height;
         Pill.Margin = new Thickness(0, shape.TopGap, 0, 0);

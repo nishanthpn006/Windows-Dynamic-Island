@@ -1,41 +1,70 @@
 using Island.Core;
+using Island.Core.Layout;
 using Island.Core.Media;
 using Island.Core.Notifications;
 using Island.Core.Settings;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using VirtualKey = global::Windows.System.VirtualKey;
 
 namespace Island.App.Island;
 
 /// <summary>
-/// Everything inside the pill. Exactly one of idle, media or notification is laid out at a time,
-/// so cards cannot overlap. The window decides size and visibility; this decides what is in it.
+/// Everything inside the pill. Exactly one panel is laid out at a time, so cards cannot overlap. The
+/// window decides size and visibility; this decides what is in it and how tall that needs to be.
 /// </summary>
 public sealed partial class IslandContentView : UserControl
 {
     private IMediaSessionService? _media;
     private NotificationQueue? _notifications;
     private IslandContent _content;
-    private bool _expanded, _hidden, _reduced;
+    private readonly TabSelection _tabs = new();
+    private bool _expanded, _hidden, _reduced, _busy;
     private IslandSettings _settings = new();
 
     public IslandContentView()
     {
         InitializeComponent();
         Card.DismissRequested += () => _notifications?.Dismiss();
+        HomeTab.IsChecked = true;
     }
 
     public event Action? QuitRequested;
 
-    /// <summary>The element that gets the keyboard when the island is opened with it.</summary>
-    public Control DefaultFocus => _content switch
-    {
-        IslandContent.Media => Media.DefaultFocus,
-        IslandContent.Notification => Card.DefaultFocus,
-        _ => QuitButton,
-    };
+    /// <summary>The open island needs another height.</summary>
+    public event Action? HeightChanged;
 
-    public bool IsSeeking => Media.IsSeeking;
+    /// <summary>An island that opened by itself shows only what it opened for, at the old size.</summary>
+    public double ExpandedHeight => _tabs.Peeking ? IslandLayout.ExpandedHeight
+        : _tabs.Shown == IslandTab.Home ? IslandLayout.HomeHeight
+        : IslandLayout.TallHeight;
+
+    /// <summary>The element that gets the keyboard when the island is opened with it.</summary>
+    public Control DefaultFocus => ShowsCard ? Card.DefaultFocus
+        : _tabs.Shown == IslandTab.Notifications ? NotificationsTab
+        : _tabs.Shown == IslandTab.Clipboard ? Clips.DefaultFocus
+        : _tabs.Shown == IslandTab.Files ? Files.DefaultFocus
+        : _tabs.Shown == IslandTab.Controls ? Controls.DefaultFocus
+        : _content == IslandContent.Media ? Media.DefaultFocus
+        : QuitButton;
+
+    public bool IsSeeking => Media.IsSeeking || Controls.IsDragging;
+
+    public ControlsView QuickControls => Controls;
+
+    public ClipboardView Clipboard => Clips;
+
+    public ShelfView Shelf => Files;
+
+    public void ShowTab(IslandTab tab)
+    {
+        if (_tabs.Selected == tab)
+            return;
+        _tabs.Selected = tab;
+        Arrange(swapped: true);
+    }
 
     /// <summary>For the warm-up render, so the first opening does not pay for it.</summary>
     public FrameworkElement Warmup => Details;
@@ -45,6 +74,7 @@ public sealed partial class IslandContentView : UserControl
     {
         Compact.SetBouncing(false);
         Media.SetLive(false);
+        Controls.SetLive(false);
     }
 
     public void Attach(IMediaSessionService media, NotificationQueue notifications)
@@ -67,15 +97,7 @@ public sealed partial class IslandContentView : UserControl
         else if (content == IslandContent.Notification)
             Card.Show(notification!, settings.NotificationPreviews);
         Compact.Show(content, media, notification);
-
-        Idle.Visibility = Visible(content == IslandContent.Idle);
-        Media.Visibility = Visible(content == IslandContent.Media);
-        Card.Visibility = Visible(content == IslandContent.Notification);
-        if (swapped && _expanded && !_reduced)
-            SwapIn.Begin();
-        UpdateActivity();
-
-        static Visibility Visible(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+        Arrange(swapped);
     }
 
     public void SetState(bool expanded, bool hidden, bool reducedMotion)
@@ -83,6 +105,15 @@ public sealed partial class IslandContentView : UserControl
         (_expanded, _hidden, _reduced) = (expanded, hidden, reducedMotion);
         Details.IsHitTestVisible = expanded;
         UpdateActivity();
+    }
+
+    /// <summary>Opening by itself starts on Home; opening by the user returns to the last tab.</summary>
+    public void SetPeeking(bool peeking)
+    {
+        if (peeking == _tabs.Peeking)
+            return;
+        _tabs.Peeking = peeking;
+        Arrange(swapped: false);
     }
 
     /// <summary>Follows one frame of the transition. The closed look leaves as the pill starts to grow.</summary>
@@ -93,12 +124,84 @@ public sealed partial class IslandContentView : UserControl
         Compact.Opacity = compact;
     }
 
+    private void Arrange(bool swapped)
+    {
+        bool card = ShowsCard; // covers whichever tab is showing
+        var tab = _tabs.Shown;
+        bool home = tab == IslandTab.Home;
+        Idle.Visibility = Visible(!card && home && _content == IslandContent.Idle);
+        Media.Visibility = Visible(!card && home && _content == IslandContent.Media);
+        Clips.Visibility = Visible(!card && tab == IslandTab.Clipboard);
+        Files.Visibility = Visible(!card && tab == IslandTab.Files);
+        Controls.Visibility = Visible(!card && tab == IslandTab.Controls);
+        Card.Visibility = Visible(card);
+        NoNotifications.Visibility = Visible(!card && tab == IslandTab.Notifications);
+        Tabs.Visibility = Visible(!_tabs.Peeking);
+        HomeTab.IsChecked = home;
+        ClipboardTab.IsChecked = tab == IslandTab.Clipboard;
+        FilesTab.IsChecked = tab == IslandTab.Files;
+        ControlsTab.IsChecked = tab == IslandTab.Controls;
+        NotificationsTab.IsChecked = tab == IslandTab.Notifications;
+
+        if (swapped && _expanded && !_reduced)
+            SwapIn.Begin();
+        UpdateActivity();
+
+        if (Details.Height != ExpandedHeight)
+        {
+            Details.Height = ExpandedHeight;
+            HeightChanged?.Invoke();
+        }
+
+        static Visibility Visible(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     /// <summary>Nothing animates or ticks unless it can be seen.</summary>
     private void UpdateActivity()
     {
         bool playing = _content == IslandContent.Media && _media?.Current?.State == PlaybackState.Playing;
         Compact.SetBouncing(playing && !_expanded && !_hidden && !_reduced && !_settings.ReduceMotion);
-        Media.SetLive(_content == IslandContent.Media && _expanded && !_hidden);
+        Media.SetLive(Media.Visibility == Visibility.Visible && _expanded && !_hidden);
+        Clips.SetLive(Clips.Visibility == Visibility.Visible && _expanded && !_hidden);
+        Files.SetLive(Files.Visibility == Visibility.Visible && _expanded && !_hidden);
+        Controls.SetLive(Controls.Visibility == Visibility.Visible && _expanded && !_hidden);
+    }
+
+    private void OnTab(object sender, RoutedEventArgs e)
+    {
+        _tabs.Selected = Enum.Parse<IslandTab>((string)((ToggleButton)sender).Tag);
+        Arrange(swapped: true);
+    }
+
+    private bool ShowsCard => _content == IslandContent.Notification && !_busy;
+
+    /// <summary>While the user is typing, dragging or picking files, a card waits instead of covering that.</summary>
+    public void SetBusy(bool busy)
+    {
+        if (busy == _busy)
+            return;
+        _busy = busy;
+        Arrange(swapped: _content == IslandContent.Notification);
+    }
+
+    /// <summary>Ctrl+Tab from anywhere in the island; left and right while on a tab.</summary>
+    public void MoveTab(int step)
+    {
+        if (_tabs.Peeking)
+            return;
+        _tabs.Move(step);
+        Arrange(swapped: true);
+        TabButton(_tabs.Selected).Focus(FocusState.Keyboard);
+    }
+
+    private Control TabButton(IslandTab tab) => (Control)Tabs.Children[(int)tab];
+
+    private void OnTabKey(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key is not (VirtualKey.Left or VirtualKey.Right))
+            return;
+        MoveTab(e.Key == VirtualKey.Left ? -1 : 1);
+        e.Handled = true;
     }
 
     private void OnQuit(object sender, RoutedEventArgs e) => QuitRequested?.Invoke();

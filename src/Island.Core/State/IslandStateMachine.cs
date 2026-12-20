@@ -6,6 +6,8 @@ public enum IslandInput
 {
     PointerEntered, PointerExited, OpenDelayElapsed, CloseDelayElapsed, TogglePin, Dismiss, Suppress, Restore,
     Peek, EndPeek,
+    /// <summary>Something needs the island to stay open: typing, a drag, a picker.</summary>
+    Hold, Release,
 }
 
 /// <summary>What the host should do with its single delay timer.</summary>
@@ -19,14 +21,25 @@ public sealed record Transition(IslandState State, bool Expanded, DelayRequest D
 /// </summary>
 public sealed class IslandStateMachine
 {
+    private bool _held;
+
     public IslandState State { get; private set; } = IslandState.Collapsed;
 
     public Transition Handle(IslandInput input)
     {
+        if (input is IslandInput.Release or IslandInput.Dismiss or IslandInput.Suppress)
+            _held = false;
+        else if (input == IslandInput.Hold && State != IslandState.Hidden)
+            _held = true;
+
         (IslandState next, DelayRequest delay) = (State, input) switch
         {
             (IslandState.Hidden, IslandInput.Restore) => (IslandState.Collapsed, DelayRequest.None),
             (IslandState.Hidden, _) => (IslandState.Hidden, DelayRequest.None),
+            (IslandState.Pinned, IslandInput.Hold) => (IslandState.Pinned, DelayRequest.None),
+            (_, IslandInput.Hold) => (IslandState.Expanded, DelayRequest.Cancel),
+            _ when _held && input is IslandInput.PointerExited or IslandInput.EndPeek or IslandInput.CloseDelayElapsed
+                => (State, DelayRequest.None),
             (_, IslandInput.Suppress) => (IslandState.Hidden, DelayRequest.Cancel),
             (_, IslandInput.Dismiss) => (IslandState.Collapsed, DelayRequest.Cancel),
 
