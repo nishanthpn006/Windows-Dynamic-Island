@@ -69,3 +69,16 @@ public class IslandLayoutTests
         Assert.False(region.Offset(Window.X, Window.Y).Contains(960, 500));
     }
 }
+
+public class TallTabLayoutTests
+{
+    [Fact]
+    public void Region_covers_the_taller_tabs()
+    {
+        var shape = IslandLayout.Shape(IslandMode.Pill, 1, IslandLayout.TallHeight);
+        Assert.Equal(IslandLayout.TallHeight, shape.Height);
+        Assert.True(IslandLayout.WindowHeight >= shape.TopGap + shape.Height);
+        var window = new PixelRect(0, 0, (int)IslandLayout.WindowWidth, (int)IslandLayout.WindowHeight);
+        Assert.True(IslandLayout.Region(shape, window, 1).Height >= shape.TopGap + shape.Height);
+    }
+}
