@@ -13,9 +13,9 @@ public class TabSelectionTests
     }
 
     [Theory]
-    [InlineData(IslandTab.Home, -1, IslandTab.Notifications)]
-    [InlineData(IslandTab.Notifications, 1, IslandTab.Home)]
-    [InlineData(IslandTab.Clipboard, 1, IslandTab.Files)]
+    [InlineData(IslandTab.Home, -1, IslandTab.Controls)]
+    [InlineData(IslandTab.Controls, 1, IslandTab.Home)]
+    [InlineData(IslandTab.Home, 1, IslandTab.Notifications)]
     public void Moving_wraps_round(IslandTab from, int step, IslandTab to)
     {
         var tabs = new TabSelection { Selected = from };

@@ -9,7 +9,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ListView x:Name="List" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnItemClick"
+        <ListView x:Name="List" ItemContainerStyle="{StaticResource CardRow}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnItemClick"
                   AutomationProperties.Name="Files on the shelf">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="local:ShelfRow">
@@ -28,8 +28,8 @@
                             <TextBlock Text="{x:Bind Detail}" FontSize="11" Opacity="0.6"
                                        TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <Button Grid.Column="2" Width="30" Height="30" Padding="0" Background="Transparent"
-                                BorderThickness="0" Tag="{x:Bind FullPath}" Click="OnRemove"
+                        <Button Grid.Column="2" Style="{StaticResource IconButton}"
+                                Tag="{x:Bind FullPath}" Click="OnRemove"
                                 AutomationProperties.Name="Remove from shelf">
                             <FontIcon Glyph="&#xE711;" FontSize="12" />
                         </Button>
@@ -43,10 +43,10 @@
 
         <Grid Grid.Row="1">
             <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button x:Name="AddFiles" Content="Add files" FontSize="12" Click="OnAdd" />
+                <Button x:Name="AddFiles" Content="Add files" Style="{StaticResource ChipButton}" Click="OnAdd" />
                 <TextBlock x:Name="Status" FontSize="11" Opacity="0.7" VerticalAlignment="Center" />
             </StackPanel>
-            <Button x:Name="ClearShelf" HorizontalAlignment="Right" FontSize="12" Content="Clear" Click="OnClear" />
+            <Button x:Name="ClearShelf" HorizontalAlignment="Right" Style="{StaticResource ChipButton}" Content="Clear" Click="OnClear" />
         </Grid>
     </Grid>
 </UserControl>

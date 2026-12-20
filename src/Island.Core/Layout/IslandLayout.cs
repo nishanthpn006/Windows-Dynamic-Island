@@ -8,9 +8,9 @@ public sealed record PillShape(double Width, double Height, double TopGap, doubl
 public static class IslandLayout
 {
     public const double CollapsedWidth = 200, CollapsedHeight = 36, ExpandedWidth = 420, ExpandedHeight = 160;
-    public const double CollapsedRadius = 18, ExpandedRadius = 32;
-    /// <summary>The row of tabs, the Home tab with it, and the tabs that hold lists.</summary>
-    public const double TabRowHeight = 32, HomeHeight = TabRowHeight + ExpandedHeight, TallHeight = 336;
+    public const double CollapsedRadius = 18, ExpandedRadius = 28;
+    /// <summary>The icon dock, the height of most sections with it, and of the sections that hold lists.</summary>
+    public const double TabRowHeight = 36, HomeHeight = 232, TallHeight = 336;
     public const double TopGap = 8;
 
     /// <summary>Margin kept around the pill for antialiasing and spring overshoot.</summary>

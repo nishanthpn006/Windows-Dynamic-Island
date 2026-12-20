@@ -4,46 +4,91 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Island.App.Island">
     <UserControl.Resources>
+        <!-- White rather than the system accent, for chips and sliders inside the island. -->
+        <SolidColorBrush x:Key="SliderTrackValueFill" Color="#E6FFFFFF" />
+        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="SliderThumbBackground" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#FFD0D0D4" />
+        <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#3DFFFFFF" />
+        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#4DFFFFFF" />
+        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#33FFFFFF" />
+        <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#FFFFFFFF" />
         <Storyboard x:Name="SwapIn">
             <DoubleAnimation Storyboard.TargetName="Panels" Storyboard.TargetProperty="Opacity"
-                             From="0" To="1" Duration="0:0:0.12" />
+                             From="0" To="1" Duration="0:0:0.16" />
+            <DoubleAnimation Storyboard.TargetName="PanelShift" Storyboard.TargetProperty="Y"
+                             From="6" To="0" Duration="0:0:0.16">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
         </Storyboard>
     </UserControl.Resources>
     <Grid>
         <local:CompactView x:Name="Compact" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" />
         <!-- Always laid out at the expanded size, so opening does not measure it for the first time. -->
-        <Grid x:Name="Details" Width="420" Height="192" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False">
+        <Grid x:Name="Details" Width="420" Height="232" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <StackPanel x:Name="Tabs" PreviewKeyDown="OnTabKey" Height="32" Orientation="Horizontal" Spacing="2" Padding="0,6,0,0"
+            <!-- Tooltips open below their icon, where the island can draw them. -->
+            <StackPanel x:Name="Tabs" PreviewKeyDown="OnTabKey" Height="36" Orientation="Horizontal" Spacing="6" Padding="0,6,0,0"
                         HorizontalAlignment="Center">
-                <ToggleButton x:Name="HomeTab" Content="Home" Tag="Home" FontSize="12" Height="26" Padding="8,0"
-                              BorderThickness="0" Click="OnTab" />
-                <ToggleButton x:Name="ClipboardTab" Content="Clipboard" Tag="Clipboard" FontSize="12" Height="26"
-                              Padding="8,0" BorderThickness="0" Click="OnTab" />
-                <ToggleButton x:Name="FilesTab" Content="Files" Tag="Files" FontSize="12" Height="26" Padding="8,0"
-                              BorderThickness="0" Click="OnTab" />
-                <ToggleButton x:Name="ControlsTab" Content="Controls" Tag="Controls" FontSize="12" Height="26"
-                              Padding="8,0" BorderThickness="0" Click="OnTab" />
-                <ToggleButton x:Name="WidgetsTab" Content="Widgets" Tag="Widgets" FontSize="12" Height="26"
-                              Padding="8,0" BorderThickness="0" Click="OnTab" />
-                <ToggleButton x:Name="NotificationsTab" Content="Notifications" Tag="Notifications" FontSize="12"
-                              Height="26" Padding="8,0" BorderThickness="0" Click="OnTab" />
+                <ToggleButton x:Name="HomeTab" Style="{StaticResource DockButton}" Tag="Home" Click="OnTab"
+                              AutomationProperties.Name="Music" ToolTipService.ToolTip="Music" ToolTipService.Placement="Bottom">
+                    <FontIcon Glyph="&#xE8D6;" FontSize="15" />
+                </ToggleButton>
+                <ToggleButton x:Name="NotificationsTab" Style="{StaticResource DockButton}" Tag="Notifications" Click="OnTab"
+                              AutomationProperties.Name="Notifications" ToolTipService.ToolTip="Notifications" ToolTipService.Placement="Bottom">
+                    <FontIcon Glyph="&#xEA8F;" FontSize="15" />
+                </ToggleButton>
+                <ToggleButton x:Name="ClipboardTab" Style="{StaticResource DockButton}" Tag="Clipboard" Click="OnTab"
+                              AutomationProperties.Name="Clipboard" ToolTipService.ToolTip="Clipboard" ToolTipService.Placement="Bottom">
+                    <FontIcon Glyph="&#xE77F;" FontSize="15" />
+                </ToggleButton>
+                <ToggleButton x:Name="FilesTab" Style="{StaticResource DockButton}" Tag="Files" Click="OnTab"
+                              AutomationProperties.Name="File shelf" ToolTipService.ToolTip="File shelf" ToolTipService.Placement="Bottom">
+                    <FontIcon Glyph="&#xE8B7;" FontSize="15" />
+                </ToggleButton>
+                <ToggleButton x:Name="WidgetsTab" Style="{StaticResource DockButton}" Tag="Widgets" Click="OnTab"
+                              AutomationProperties.Name="Widgets" ToolTipService.ToolTip="Widgets" ToolTipService.Placement="Bottom">
+                    <FontIcon Glyph="&#xF0E2;" FontSize="15" />
+                </ToggleButton>
+                <ToggleButton x:Name="ControlsTab" Style="{StaticResource DockButton}" Tag="Controls" Click="OnTab"
+                              AutomationProperties.Name="Quick controls" ToolTipService.ToolTip="Quick controls" ToolTipService.Placement="Bottom">
+                    <FontIcon Glyph="&#xE9E9;" FontSize="15" />
+                </ToggleButton>
+                <Button x:Name="SettingsButton" Style="{StaticResource IconButton}" Margin="6,0,0,4" Click="OnSettings"
+                        AutomationProperties.Name="Settings" ToolTipService.ToolTip="Settings" ToolTipService.Placement="Bottom">
+                    <FontIcon Glyph="&#xE713;" FontSize="14" Opacity="0.55" />
+                </Button>
             </StackPanel>
             <Grid x:Name="Panels" Grid.Row="1">
-                <StackPanel x:Name="Idle" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
-                    <TextBlock Text="Dynamic Island" FontSize="16" HorizontalAlignment="Center" />
-                    <Button x:Name="QuitButton" Content="Quit" HorizontalAlignment="Center" Click="OnQuit" />
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="PanelShift" />
+                </Grid.RenderTransform>
+                <StackPanel x:Name="Idle" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                    <FontIcon Glyph="&#xE8D6;" FontSize="28" Opacity="0.35" />
+                    <TextBlock Text="Nothing playing" FontSize="13" Foreground="{StaticResource IslandMutedTextBrush}"
+                               HorizontalAlignment="Center" />
+                    <Button x:Name="QuitButton" Content="Quit" Style="{StaticResource ChipButton}" HorizontalAlignment="Center" Click="OnQuit" />
                 </StackPanel>
                 <local:MediaView x:Name="Media" Visibility="Collapsed" />
                 <local:ClipboardView x:Name="Clips" Visibility="Collapsed" />
                 <local:ShelfView x:Name="Files" Visibility="Collapsed" />
                 <local:ControlsView x:Name="Controls" Visibility="Collapsed" />
                 <local:WidgetsView x:Name="Widgets" Visibility="Collapsed" />
-                <TextBlock x:Name="NoNotifications" Text="No notifications waiting." Opacity="0.8" Visibility="Collapsed"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <StackPanel x:Name="NoNotificationsPanel" Visibility="Collapsed" Spacing="10" HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <FontIcon Glyph="&#xEA8F;" FontSize="28" Opacity="0.35" />
+                    <TextBlock x:Name="NoNotifications" Text="No notifications waiting." FontSize="13"
+                               Foreground="{StaticResource IslandMutedTextBrush}" />
+                </StackPanel>
                 <local:NotificationView x:Name="Card" Visibility="Collapsed" />
             </Grid>
         </Grid>

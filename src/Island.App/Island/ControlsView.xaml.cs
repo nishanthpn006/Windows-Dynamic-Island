@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 
 namespace Island.App.Island;
 
@@ -23,11 +24,18 @@ public sealed partial class ControlsView : UserControl
     private AudioService? _audio;
     private Func<DisplayInfo?> _display = () => null;
     private bool _live, _writing;
+    private readonly Button _mute;
+    private readonly FontIcon _muteIcon = new() { Glyph = "\uE767", FontSize = 15 };
+    private readonly TextBlock _muteState = State();
+    private readonly Dictionary<string, (Button Tile, TextBlock State)> _tiles = [];
     private IslandSettings _settings = new();
 
     public ControlsView()
     {
         InitializeComponent();
+        _mute = Tile(_muteIcon, "Mute", _muteState);
+        _mute.Click += OnMute;
+        AutomationProperties.SetAutomationId(_mute, "Mute");
         _brightnessSender = new(SendBrightness);
 
         // Sliders handle these themselves, so ask to hear them anyway.
@@ -44,12 +52,13 @@ public sealed partial class ControlsView : UserControl
     /// <summary>True while a slider thumb is held, when the pointer may stray outside the island.</summary>
     public bool IsDragging { get; private set; }
 
-    public Control DefaultFocus => Mute;
+    public Control DefaultFocus => _mute;
 
     internal void Attach(AudioService audio, Func<DisplayInfo?> display)
     {
         (_audio, _display) = (audio, display);
         audio.Changed += ShowVolume;
+        ShowVolume();
     }
 
     public void Show(IslandSettings settings)
@@ -61,10 +70,14 @@ public sealed partial class ControlsView : UserControl
             Note.Visibility = Visibility.Collapsed;
 
         var shortcuts = Shortcuts.Visible(settings.HiddenShortcuts);
-        ShortcutsTitle.Visibility = Visible(shortcuts.Count > 0);
+        _tiles.Clear();
         ShortcutPanel.Children.Clear();
+        if (settings.ShowVolume)
+            ShortcutPanel.Children.Add(_mute);
         foreach (var shortcut in shortcuts)
             ShortcutPanel.Children.Add(ButtonFor(shortcut));
+        if (_live)
+            ReadRadios();
 
         static Visibility Visible(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -76,26 +89,61 @@ public sealed partial class ControlsView : UserControl
             return;
         _live = live;
         IsDragging = false;
-        _audio?.SetLive(live);
         if (live)
+        {
             ReadBrightness();
+            ReadRadios();
+        }
     }
 
     private Button ButtonFor(Shortcut shortcut)
     {
-        var content = new StackPanel { Spacing = 4 };
-        content.Children.Add(new FontIcon { Glyph = shortcut.Glyph, FontSize = 16 });
-        content.Children.Add(new TextBlock
-        {
-            Text = shortcut.Label, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center,
-        });
-        var button = new Button
-        {
-            Content = content, Width = 90, Height = 54, Padding = new Thickness(0), BorderThickness = new Thickness(0),
-        };
+        var state = State();
+        // Only Wi-Fi and Bluetooth can be read; the rest just open the part of Windows that has the switch.
+        state.Text = shortcut.Id is "wifi" or "bluetooth" ? "…" : "Open ↗";
+        var button = Tile(new FontIcon { Glyph = shortcut.Glyph, FontSize = 15 }, shortcut.Label, state);
         AutomationProperties.SetName(button, "Open " + shortcut.Label);
         button.Click += (_, _) => Open(shortcut);
+        _tiles[shortcut.Id] = (button, state);
         return button;
+    }
+
+    private static TextBlock State() => new() { FontSize = 9.5, Opacity = 0.6 };
+
+    private static Button Tile(FontIcon icon, string label, TextBlock state)
+    {
+        icon.HorizontalAlignment = HorizontalAlignment.Left;
+        var content = new StackPanel();
+        content.Children.Add(icon);
+        content.Children.Add(new TextBlock
+        {
+            Text = label, FontSize = 10.5, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        content.Children.Add(state);
+        return new Button
+        {
+            Content = content, Width = 88, Height = 52, Padding = new Thickness(8, 1, 6, 1), MinWidth = 0,
+            HorizontalContentAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(12),
+            Background = (Brush)Application.Current.Resources["IslandTileBrush"], BorderThickness = new Thickness(0),
+        };
+    }
+
+    private async void ReadRadios()
+    {
+        var (wifi, bluetooth) = await RadioStates.ReadAsync();
+        if (!_live)
+            return;
+        Mark("wifi", wifi);
+        Mark("bluetooth", bluetooth);
+
+        void Mark(string id, bool? on)
+        {
+            if (!_tiles.TryGetValue(id, out var tile))
+                return;
+            tile.State.Text = on is null ? "Open ↗" : on.Value ? "On" : "Off";
+            tile.Tile.Background = (Brush)Application.Current.Resources[on == true ? "IslandOnBrush" : "IslandTileBrush"];
+            AutomationProperties.SetHelpText(tile.Tile, on is null ? "" : tile.State.Text);
+        }
     }
 
     private void Open(Shortcut shortcut)
@@ -113,15 +161,17 @@ public sealed partial class ControlsView : UserControl
     private void ShowVolume()
     {
         var state = _audio?.Current;
-        Volume.IsEnabled = Mute.IsEnabled = state is not null;
+        Volume.IsEnabled = _mute.IsEnabled = state is not null;
         _writing = true;
         if (!IsDragging)
             Volume.Value = state?.Volume ?? 0;
         _writing = false;
         VolumeText.Text = state is null ? "" : $"{state.Volume}%";
         bool muted = state?.Muted ?? false;
-        MuteIcon.Glyph = muted ? "\uE74F" : "\uE767";
-        AutomationProperties.SetName(Mute, state is null ? "No output device" : muted ? "Unmute" : "Mute");
+        _muteIcon.Glyph = muted ? "\uE74F" : "\uE767";
+        _muteState.Text = state is null ? "No device" : muted ? "Muted" : "Sound on";
+        _mute.Background = (Brush)Application.Current.Resources[muted ? "IslandOnBrush" : "IslandTileBrush"];
+        AutomationProperties.SetName(_mute, state is null ? "No output device" : muted ? "Unmute" : "Mute");
     }
 
     private void OnMute(object sender, RoutedEventArgs e) => _audio?.SetMuted(!(_audio.Current?.Muted ?? false));

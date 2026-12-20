@@ -12,8 +12,8 @@ public static class WidgetList
 {
     private static readonly WidgetItem[] All =
     [
-        new(WidgetKind.Cpu), new(WidgetKind.Memory), new(WidgetKind.Gpu, Expanded: true), new(WidgetKind.Battery),
-        new(WidgetKind.Network), new(WidgetKind.Clock), new(WidgetKind.Date),
+        new(WidgetKind.Date), new(WidgetKind.Clock), new(WidgetKind.Battery), new(WidgetKind.Cpu), new(WidgetKind.Memory),
+        new(WidgetKind.Gpu), new(WidgetKind.Network),
         new(WidgetKind.Weather, Enabled: false), // it goes online, so it is asked for
     ];
 

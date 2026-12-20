@@ -1,6 +1,8 @@
 using Island.Core.Widgets;
 using BatteryRules = Island.Core.Widgets.Battery;
 using Island.Core;
+using Island.Core.Display;
+using Island.Platform.Windows.Controls;
 using Island.Core.Layout;
 using Island.Core.Media;
 using Island.Core.Notifications;
@@ -21,6 +23,7 @@ public sealed partial class IslandContentView : UserControl
 {
     private IMediaSessionService? _media;
     private WidgetsFeature? _widgets;
+    private AudioService? _audio;
     private NotificationQueue? _notifications;
     private IslandContent _content;
     private readonly TabSelection _tabs = new();
@@ -36,13 +39,15 @@ public sealed partial class IslandContentView : UserControl
 
     public event Action? QuitRequested;
 
+    public event Action? SettingsRequested;
+
     /// <summary>The open island needs another height.</summary>
     public event Action? HeightChanged;
 
     /// <summary>An island that opened by itself shows only what it opened for, at the old size.</summary>
     public double ExpandedHeight => _tabs.Peeking ? IslandLayout.ExpandedHeight
-        : _tabs.Shown == IslandTab.Home ? IslandLayout.HomeHeight
-        : IslandLayout.TallHeight;
+        : _tabs.Shown is IslandTab.Clipboard or IslandTab.Files ? IslandLayout.TallHeight
+        : IslandLayout.HomeHeight;
 
     /// <summary>The element that gets the keyboard when the island is opened with it.</summary>
     public Control DefaultFocus => ShowsCard ? Card.DefaultFocus
@@ -54,7 +59,7 @@ public sealed partial class IslandContentView : UserControl
         : _content == IslandContent.Media ? Media.DefaultFocus
         : QuitButton;
 
-    public bool IsSeeking => Media.IsSeeking || Controls.IsDragging;
+    public bool IsSeeking => Media.IsDragging || Controls.IsDragging;
 
     public ControlsView QuickControls => Controls;
 
@@ -88,6 +93,13 @@ public sealed partial class IslandContentView : UserControl
         Media.Attach(media);
     }
 
+    internal void Attach(AudioService audio, Func<DisplayInfo?> display)
+    {
+        _audio = audio;
+        Media.Attach(audio);
+        Controls.Attach(audio, display);
+    }
+
     internal void Attach(WidgetsFeature widgets)
     {
         _widgets = widgets;
@@ -108,6 +120,7 @@ public sealed partial class IslandContentView : UserControl
     public void Refresh(IslandSettings settings)
     {
         _settings = settings;
+        Media.AllowVolume(settings.ShowVolume);
         var media = _media?.Current;
         var notification = _notifications?.Current;
         var content = Presentation.Choose(notification, media, settings);
@@ -159,7 +172,7 @@ public sealed partial class IslandContentView : UserControl
         Controls.Visibility = Visible(!card && tab == IslandTab.Controls);
         Widgets.Visibility = Visible(!card && tab == IslandTab.Widgets);
         Card.Visibility = Visible(card);
-        NoNotifications.Visibility = Visible(!card && tab == IslandTab.Notifications);
+        NoNotificationsPanel.Visibility = Visible(!card && tab == IslandTab.Notifications);
         Tabs.Visibility = Visible(!_tabs.Peeking);
         HomeTab.IsChecked = home;
         ClipboardTab.IsChecked = tab == IslandTab.Clipboard;
@@ -187,10 +200,13 @@ public sealed partial class IslandContentView : UserControl
         bool playing = _content == IslandContent.Media && _media?.Current?.State == PlaybackState.Playing;
         Compact.SetBouncing(playing && !_expanded && !_hidden && !_reduced && !_settings.ReduceMotion);
         _widgets?.SetPillClock(_content == IslandContent.Idle && !_expanded && !_hidden && _settings.Widgets.ClockInPill);
-        Media.SetLive(Media.Visibility == Visibility.Visible && _expanded && !_hidden);
+        bool media = Media.Visibility == Visibility.Visible && _expanded && !_hidden;
+        bool controls = Controls.Visibility == Visibility.Visible && _expanded && !_hidden;
+        _audio?.SetLive(media || controls); // volume is followed only while a slider for it can be seen
+        Media.SetLive(media);
         Clips.SetLive(Clips.Visibility == Visibility.Visible && _expanded && !_hidden);
         Files.SetLive(Files.Visibility == Visibility.Visible && _expanded && !_hidden);
-        Controls.SetLive(Controls.Visibility == Visibility.Visible && _expanded && !_hidden);
+        Controls.SetLive(controls);
         Widgets.SetLive(Widgets.Visibility == Visibility.Visible && _expanded && !_hidden);
     }
 
@@ -232,4 +248,6 @@ public sealed partial class IslandContentView : UserControl
     }
 
     private void OnQuit(object sender, RoutedEventArgs e) => QuitRequested?.Invoke();
+
+    private void OnSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 }

@@ -2,7 +2,7 @@
     x:Class="Island.App.Island.WidgetsView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <ScrollViewer x:Name="Scroller" Padding="14,8,14,12">
+    <ScrollViewer x:Name="Scroller" Padding="12,6,12,6">
         <StackPanel Spacing="8">
             <TextBlock x:Name="Empty" Text="All widgets are turned off in Settings." Opacity="0.8" Visibility="Collapsed"
                        HorizontalAlignment="Center" Margin="0,48,0,0" />

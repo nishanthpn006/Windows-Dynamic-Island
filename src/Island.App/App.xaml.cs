@@ -49,6 +49,7 @@ public partial class App : Application
         _window = _services.GetRequiredService<IslandWindow>();
         var tray = new TrayIcon(() => _window.HiddenByUser);
         tray.SettingsRequested += () => ShowSettings(logger);
+        _window.SettingsRequested += () => ShowSettings(logger);
         tray.ToggleRequested += _window.ToggleHidden;
         tray.QuitRequested += _window.Close;
         tray.Placed += added => logger.LogInformation("tray icon added={Added}", added);

@@ -92,8 +92,10 @@ XAML can report the pointer at a position it left long ago when new content
 appears there, so hover is checked against the real cursor.
 
 ## Tabs
-The open island has Home, Clipboard, Files, Controls, Widgets and Notifications
-tabs.
+The open island has a dock of icons: Home (music), Notifications, Clipboard, Files,
+Widgets and Controls, then a button that opens Settings. Styles shared by the
+sections are in `Themes/IslandStyles.xaml`. Tooltips and lists stay inside the
+window region, so nothing opens in a popup that would be cut off.
 `TabSelection` (Core) remembers the user's tab; an island that opened by itself
 shows Home. A notification card covers whichever tab is showing, and waits while
 the user is typing, dragging or picking files. Those also `Hold` the state

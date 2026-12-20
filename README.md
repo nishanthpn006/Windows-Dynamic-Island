@@ -32,7 +32,7 @@ as a small black pill and expands when you point at it.
   online: it sends your chosen city's coordinates to
   [Open-Meteo](https://open-meteo.com/) (weather data by Open-Meteo.com, CC BY 4.0),
   whose free service is for non-commercial use
-- Tabs, also reachable with Ctrl+Tab and the arrow keys
+- A dark-glass island with an icon dock along the top (music, notifications, clipboard, files, widgets, quick controls, settings), also reachable with Ctrl+Tab and the arrow keys
 
 Clipboard history is best effort about secrets: copies that apps mark as private,
 private keys and card numbers are skipped, but not every password can be
@@ -40,7 +40,7 @@ recognised. See [Architecture](docs/ARCHITECTURE.md#clipboard).
 
 Measured on one machine (1920x1080, 125% scaling, 144 Hz): about 440 ms per
 transition, typically 137-147 fps, no measurable idle CPU, and 52-59 MB private
-working set (67 MB with the Widgets tab open). Details and limits are in the
+working set (67 MB with the Widgets section open, measured before the icon dock redesign). Details and limits are in the
 [roadmap](docs/ROADMAP.md).
 
 **Not yet verified:** multiple monitors, real scaling or resolution changes,

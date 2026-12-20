@@ -95,7 +95,8 @@ public sealed partial class IslandWindow : Window
         _shelf = new ShelfFeature(data.Path, logger);
         Body.Shelf.Attach(_shelf);
         Body.Shelf.AddRequested += PickFiles;
-        Body.QuickControls.Attach(_audio, () => DisplayPlacement.Choose(_displays.Displays, _settings));
+        Body.Attach(_audio, () => DisplayPlacement.Choose(_displays.Displays, _settings));
+        Body.SettingsRequested += () => SettingsRequested?.Invoke();
         _widgets = new WidgetsFeature(data.Path, logger, DispatcherQueue);
         Body.Attach(_widgets);
         _media.Changed += () =>
@@ -172,7 +173,7 @@ public sealed partial class IslandWindow : Window
     private void ApplySettings(IslandSettings settings)
     {
         _settings = settings;
-        Pill.Background = new SolidColorBrush(IslandThemes.Background(settings.Theme));
+        Pill.Background = IslandThemes.Surface(settings.Theme);
         Apply();
         _notifications.Duration = TimeSpan.FromSeconds(settings.NotificationSeconds);
         if (!settings.NotificationsEnabled)
@@ -200,6 +201,8 @@ public sealed partial class IslandWindow : Window
     public void ClearClipboard() => _clipboard.Clear();
 
     public void ClearShelf() => _shelf.Shelf.Clear();
+
+    public event Action? SettingsRequested;
 
     public Task<IReadOnlyList<Place>?> FindPlaces(string city) => _widgets.FindPlaces(city);
 
@@ -473,6 +476,7 @@ public sealed partial class IslandWindow : Window
         Pill.Height = shape.Height;
         Pill.Margin = new Thickness(0, shape.TopGap, 0, 0);
         Pill.CornerRadius = new CornerRadius(shape.TopRadius, shape.TopRadius, shape.BottomRadius, shape.BottomRadius);
+        Pill.BorderThickness = new Thickness(1, shape.TopGap > 0 ? 1 : 0, 1, 1); // a notch has no edge against the screen
         Body.ApplyProgress(_animator.Progress, _animator.ContentOpacity);
     }
 }
