@@ -23,8 +23,9 @@ public sealed partial class NotificationView : UserControl
     {
         AppText.Text = item.AppName.Length > 0 ? item.AppName : "Notification";
         TitleText.Text = !preview ? "New notification" : item.Title.Length > 0 ? item.Title : "Notification";
-        BodyText.Text = preview ? item.Body : "";
+        BodyText.Text = preview && item.Body.Length > 0 ? " · " + item.Body.ReplaceLineEndings(" ") : "";
         _icon.Show(item.Icon);
+        Fallback.Visibility = item.Icon is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnDismiss(object sender, RoutedEventArgs e) => DismissRequested?.Invoke();

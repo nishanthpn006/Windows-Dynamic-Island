@@ -22,7 +22,7 @@ public sealed partial class MediaView : UserControl
     private TimeSpan? _seekTarget;
     private AudioService? _audio;
     private bool _turning, _showLyrics, _progress = true;
-    private readonly LyricsPanel _lyrics = new() { Padding = new(18, 6, 18, 8), Visibility = Visibility.Collapsed };
+    private readonly LyricsPanel _lyrics = new() { Margin = new(8), Visibility = Visibility.Collapsed };
 
     public MediaView()
     {
@@ -45,12 +45,25 @@ public sealed partial class MediaView : UserControl
 
         Root.Children.Add(_lyrics);
         _lyrics.Closed += () => ShowLyrics(false);
+        _lyrics.PlayPause += () => OnPlayPause(this, new RoutedEventArgs());
+        _lyrics.Next += () => Send(MediaCommand.Next);
     }
 
     /// <summary>True while a thumb is being dragged.</summary>
     public bool IsSeeking { get; private set; }
 
     public bool IsDragging => IsSeeking || _turning;
+
+    public bool ShowingLyrics => _showLyrics;
+
+    /// <summary>The lyrics opened or closed; they need their own size.</summary>
+    public event Action? LayoutChanged;
+
+    public void CloseLyrics()
+    {
+        if (_showLyrics)
+            ShowLyrics(false);
+    }
 
     public Control DefaultFocus => PlayPause;
 
@@ -73,6 +86,7 @@ public sealed partial class MediaView : UserControl
         Transport.Visibility = settings.ShowPlaybackControls ? Visibility.Visible : Visibility.Collapsed;
         LyricsButton.Visibility = settings.LyricsEnabled ? Visibility.Visible : Visibility.Collapsed;
         _lyrics.Apply(settings.LyricsPreferSynced, settings.LyricsTextSize, settings.LyricsAutoScroll);
+        _lyrics.Parts(settings.ShowArtwork, settings.ShowPlaybackControls, settings.ShowProgress);
         if (!settings.LyricsEnabled && _showLyrics)
             ShowLyrics(false);
         if (_media is not null)
@@ -90,6 +104,7 @@ public sealed partial class MediaView : UserControl
         StatusText.Text = $"{media.State} · {media.SourceName}";
         _artwork.Show(media.Artwork);
         _lyrics.Show(media);
+        _lyrics.ShowArtwork(media.Artwork);
 
         bool playing = media.State == PlaybackState.Playing;
         PlayPauseIcon.Glyph = playing ? "\uF8AE" : "\uF5B0";
@@ -127,6 +142,8 @@ public sealed partial class MediaView : UserControl
         Playing.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
         _lyrics.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         _lyrics.SetLive(_live && show);
+        ShowPosition();
+        LayoutChanged?.Invoke();
         if (!show)
             LyricsButton.Focus(FocusState.Programmatic);
     }
@@ -160,6 +177,7 @@ public sealed partial class MediaView : UserControl
         if (_media is null || IsSeeking)
             return;
         var position = _media.PositionNow(DateTimeOffset.UtcNow);
+        _lyrics.ShowProgress(_media.Duration > TimeSpan.Zero ? position / _media.Duration : 0);
         ElapsedText.Text = MediaRules.Time(position);
         ShowRemaining(position);
         _writing = true;

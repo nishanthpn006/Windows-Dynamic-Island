@@ -28,13 +28,15 @@ public sealed partial class IslandContentView : UserControl
     private readonly ImageBytes _backdrop;
     private readonly TabSelection _tabs = new();
     private bool _expanded, _hidden, _reduced, _busy;
-    private bool _recording;
+    private bool _recording, _alert;
+    private uint? _shownCard;
     private IslandSettings _settings = new();
 
     public IslandContentView()
     {
         InitializeComponent();
-        Card.DismissRequested += () => _notifications?.Dismiss();
+        Card.DismissRequested += OnCardDismissed;
+        Media.LayoutChanged += () => Arrange(swapped: true);
         HomeTab.IsChecked = true;
         _backdrop = new ImageBytes(BackdropArt, 6);
         Recent.DismissRequested += id => _notifications?.Remove(id);
@@ -50,14 +52,31 @@ public sealed partial class IslandContentView : UserControl
 
     public event Action? QuitRequested;
 
+    public event Action? CloseRequested;
+
     public event Action? SettingsRequested;
 
-    /// <summary>The open island needs another height.</summary>
+    /// <summary>The open island needs another height or width.</summary>
     public event Action? HeightChanged;
 
     /// <summary>An island that opened by itself shows only what it opened for, at the old size.</summary>
-    public double ExpandedHeight => _tabs.Peeking ? IslandLayout.ExpandedHeight
+    public double ExpandedHeight => IsAlert ? IslandLayout.AlertHeight
+        : ShowsLyrics ? IslandLayout.LyricsHeight - (_tabs.Peeking ? IslandLayout.TabRowHeight : 0)
+        : _tabs.Peeking ? IslandLayout.ExpandedHeight
         : IslandLayout.TabHeight(_tabs.Shown);
+
+    public double ExpandedWidth => IsAlert ? IslandLayout.AlertWidth
+        : ShowsLyrics ? IslandLayout.LyricsWidth
+        : IslandLayout.ExpandedWidth;
+
+    /// <summary>A notification pill is round at the ends whatever the chosen corner radius.</summary>
+    public double Radius(IslandSettings settings) => IsAlert ? IslandLayout.AlertHeight / 2 : settings.CornerRadius;
+
+    /// <summary>The island opened by itself for a notification: it is that pill and nothing else.</summary>
+    private bool IsAlert => _alert && ShowsCard;
+
+    private bool ShowsLyrics => !ShowsCard && _tabs.Shown == IslandTab.Home && _content == IslandContent.Media
+        && Media.ShowingLyrics;
 
     /// <summary>The element that gets the keyboard when the island is opened with it.</summary>
     public Control DefaultFocus => ShowsCard ? Card.DefaultFocus
@@ -146,9 +165,6 @@ public sealed partial class IslandContentView : UserControl
         _settings = settings;
         Media.AllowVolume(settings.ShowVolume);
         Media.Apply(settings);
-        double bottom = settings.CornerRadius;
-        double top = settings.Mode == IslandMode.Notch ? 0 : bottom;
-        Backdrop.CornerRadius = new CornerRadius(top, top, bottom, bottom);
         var media = _media?.Current;
         var notification = _notifications?.Current;
         var content = Presentation.Choose(notification, media, settings);
@@ -159,14 +175,23 @@ public sealed partial class IslandContentView : UserControl
         if (content == IslandContent.Media)
             Media.Show(media!);
         else if (content == IslandContent.Notification)
+        {
             Card.Show(notification!, settings.NotificationPreviews);
+            swapped |= notification!.Id != _shownCard; // the next of several also arrives with a fade
+        }
+        _shownCard = notification?.Id;
         Compact.Show(content, notification);
         Arrange(swapped);
     }
 
     public void SetState(bool expanded, bool hidden, bool reducedMotion)
     {
+        bool opening = expanded && !_expanded;
         (_expanded, _hidden, _reduced) = (expanded, hidden, reducedMotion);
+        if (!expanded)
+            _alert = false; // the next opening is the whole island again, unless it opens for a notification
+        if (opening)
+            Arrange(swapped: false);
         Details.IsHitTestVisible = expanded;
         CardRowScroll.Still = reducedMotion || _settings.ReduceMotion;
         LyricsPanel.Still = CardRowScroll.Still;
@@ -194,6 +219,8 @@ public sealed partial class IslandContentView : UserControl
     {
         bool card = ShowsCard; // covers whichever tab is showing
         var tab = _tabs.Shown;
+        // It stays a pill while the pointer is on it, or the close button would move away from under it.
+        _alert = card && (_tabs.Peeking || (_alert && _expanded));
         bool home = tab == IslandTab.Home;
         Idle.Visibility = Visible(!card && home && _content == IslandContent.Idle);
         Media.Visibility = Visible(!card && home && _content == IslandContent.Media);
@@ -211,8 +238,9 @@ public sealed partial class IslandContentView : UserControl
         Recent.Visibility = Visible(!card && tab == IslandTab.Notifications);
         if (tab == IslandTab.Notifications && _notifications is { } queue)
             Recent.Show(queue.Recent, _settings.NotificationPreviews);
-        Backdrop.Visibility = Media.Visibility;
-        Tabs.Visibility = Visible(!_tabs.Peeking);
+        // Lyrics sit in their own pill on the plain island.
+        Backdrop.Visibility = Visible(Media.Visibility == Visibility.Visible && !Media.ShowingLyrics);
+        Tabs.Visibility = Visible(!_tabs.Peeking && !IsAlert);
         HomeTab.IsChecked = home;
         ClipboardTab.IsChecked = tab == IslandTab.Clipboard;
         FilesTab.IsChecked = tab == IslandTab.Files;
@@ -228,9 +256,11 @@ public sealed partial class IslandContentView : UserControl
             SwapIn.Begin();
         UpdateActivity();
 
-        if (Details.Height != ExpandedHeight)
+        double radius = Radius(_settings), top = _settings.Mode == IslandMode.Notch ? 0 : radius;
+        Backdrop.CornerRadius = new CornerRadius(top, top, radius, radius);
+        if (Details.Height != ExpandedHeight || Details.Width != ExpandedWidth)
         {
-            Details.Height = ExpandedHeight;
+            (Details.Height, Details.Width) = (ExpandedHeight, ExpandedWidth);
             HeightChanged?.Invoke();
         }
 
@@ -254,8 +284,18 @@ public sealed partial class IslandContentView : UserControl
         Widgets.SetLive(Widgets.Visibility == Visibility.Visible && _expanded && !_hidden);
     }
 
+    /// <summary>A pill that opened the island closes it again, unless another one is waiting.</summary>
+    private void OnCardDismissed()
+    {
+        bool closes = IsAlert;
+        _notifications?.Dismiss();
+        if (closes && _notifications?.Current is null)
+            CloseRequested?.Invoke();
+    }
+
     private void OnTab(object sender, RoutedEventArgs e)
     {
+        Media.CloseLyrics(); // choosing a section, Music included, leaves the lyrics
         _tabs.Selected = Enum.Parse<IslandTab>((string)((ToggleButton)sender).Tag);
         Arrange(swapped: true);
     }

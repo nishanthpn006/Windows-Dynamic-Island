@@ -60,6 +60,7 @@ public sealed partial class IslandWindow : Window
     private int _frames;
     private bool _animating, _shown, _dragProbe;
     private readonly Spring _height = new(unit: 200); // pixels
+    private readonly Spring _width = new(unit: 200);
 
     public IslandWindow(ILogger<IslandWindow> logger, SettingsStore store, INotificationSource source, DataDirectory data)
     {
@@ -94,6 +95,7 @@ public sealed partial class IslandWindow : Window
         _coordinator = new Coordinator(_controller, _notifications, mediaPeek, PointerInside);
         Body.Attach(_media, _notifications);
         Body.QuitRequested += Quit;
+        Body.CloseRequested += () => _controller.Send(IslandInput.Dismiss);
         _clipboard = new ClipboardFeature(data.Path, logger, DispatcherQueue);
         Body.Clipboard.Attach(_clipboard);
         Body.Clipboard.TurnOnRequested += TurnOnClipboard;
@@ -205,7 +207,7 @@ public sealed partial class IslandWindow : Window
     private void ApplySettings(IslandSettings settings)
     {
         _settings = settings;
-        var surface = IslandThemes.Surface(settings.Theme);
+        var surface = IslandThemes.Apply(settings.Theme);
         surface.Opacity = settings.OpacityPercent / 100.0;
         Pill.Background = surface;
         double size = settings.SizePercent / 100.0;
@@ -374,8 +376,8 @@ public sealed partial class IslandWindow : Window
         : ClosedButShown || _dragProbe ? Region(0, Body.ExpandedHeight)
         : default;
 
-    private PixelRect Region(double progress, double height) => IslandLayout.Region(
-        IslandLayout.Shape(_settings.Mode, progress, height, _settings.CornerRadius), _window.Bounds, _window.Scale,
+    private PixelRect Region(double progress, double height, double? width = null) => IslandLayout.Region(
+        IslandLayout.Shape(_settings.Mode, progress, height, Body.Radius(_settings), width ?? Body.ExpandedWidth), _window.Bounds, _window.Scale,
         _settings.SizePercent / 100.0);
 
     private void UpdateRegion() => _window.SetInteractiveRegion(CurrentRegion());
@@ -455,7 +457,8 @@ public sealed partial class IslandWindow : Window
             return false;
 
         // Not the drawn region: that is empty while closed, and still large while closing.
-        var area = _controller.Expanded ? Region(1, _animating ? Math.Max(_height.Value, _height.Target) : Body.ExpandedHeight)
+        var area = _controller.Expanded ? Region(1, _animating ? Math.Max(_height.Value, _height.Target) : Body.ExpandedHeight,
+                _animating ? Math.Max(_width.Value, _width.Target) : Body.ExpandedWidth)
             : IslandLayout.HoverArea(_settings.Mode, _window.Bounds, _window.Scale, _settings.HoverPercent,
                 _settings.SizePercent / 100.0);
         return area.Offset(_window.Bounds.X, _window.Bounds.Y).Contains(x, y);
@@ -463,10 +466,15 @@ public sealed partial class IslandWindow : Window
 
     private void OnExpandedChanged(bool expanded)
     {
+        if (expanded)
+            IslandThemes.Apply(_settings.Theme); // Windows' transparency effects may have been switched
         _logger.LogInformation("expanded={Expanded}", expanded);
         bool reduced = ReducedMotion;
         if (expanded && !_animating)
+        {
             _height.Snap(Body.ExpandedHeight);
+            _width.Snap(Body.ExpandedWidth);
+        }
         _animator.SetTarget(expanded, reduced);
         Body.SetState(expanded, _suppressed, reduced);
         if (expanded)
@@ -496,11 +504,13 @@ public sealed partial class IslandWindow : Window
         if (_controller.Expanded && !_suppressed && !ReducedMotion)
         {
             _height.Target = Body.ExpandedHeight;
+            _width.Target = Body.ExpandedWidth;
             StartFrames();
         }
         else
         {
             _height.Snap(Body.ExpandedHeight);
+            _width.Snap(Body.ExpandedWidth);
         }
         Apply();
         UpdateRegion();
@@ -542,9 +552,10 @@ public sealed partial class IslandWindow : Window
         double step = delta * _settings.AnimationSpeedPercent / 100.0;
         _animator.Advance(step);
         _height.Advance(step);
+        _width.Advance(step);
         Apply();
 
-        if (!_animator.IsSettled || !_height.IsSettled)
+        if (!_animator.IsSettled || !_height.IsSettled || !_width.IsSettled)
             return;
 
         CompositionTarget.Rendering -= OnFrame;
@@ -556,7 +567,7 @@ public sealed partial class IslandWindow : Window
 
     private void Apply()
     {
-        var shape = IslandLayout.Shape(_settings.Mode, _animator.Progress, _height.Value, _settings.CornerRadius);
+        var shape = IslandLayout.Shape(_settings.Mode, _animator.Progress, _height.Value, Body.Radius(_settings), _width.Value);
         Pill.Width = shape.Width;
         Pill.Height = shape.Height;
         Pill.Margin = new Thickness(0, shape.TopGap, 0, 0);

@@ -1,9 +1,12 @@
 using Island.Core.Media;
 using Island.Core.Settings;
+using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 
 namespace Island.App.Island;
 
@@ -15,9 +18,27 @@ namespace Island.App.Island;
 internal sealed class LyricsPanel : Grid
 {
     private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
-    private readonly StackPanel _lines = new() { Spacing = 6 };
-    private readonly TextBlock _heading = Text(12, 0.7), _caption = Text(10, 0.5), _message = Text(14, 0.7);
-    private readonly Button _retry = new() { Content = "Try again", HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly StackPanel _lines = new() { Spacing = 4 };
+    private readonly TextBlock _heading = Text(13, 1), _artist = Text(11, 0.6), _caption = Text(9, 0.45),
+        _message = Text(13, 0.7);
+    private readonly Button _retry = new()
+    {
+        Content = "Try again", FontSize = 11, MinHeight = 24, Padding = new(10, 2, 10, 2),
+        HorizontalAlignment = HorizontalAlignment.Center,
+    };
+    private const double RailWidth = 200;
+    private readonly Border _frame = new() { Width = 40, Height = 40, CornerRadius = new(10) };
+    private readonly Image _art = new() { Stretch = Stretch.UniformToFill };
+    private readonly ImageBytes _artwork;
+    private readonly FontIcon _playIcon = new() { FontSize = 18 };
+    private readonly Button _play, _skip;
+    private readonly StackPanel _buttons;
+    private readonly Grid _rail;
+    private readonly Rectangle _done = new()
+    {
+        Width = 0, HorizontalAlignment = HorizontalAlignment.Left,
+        Fill = new SolidColorBrush(ColorHelper.FromArgb(0xFF, 0xFF, 0x6B, 0x5E)),
+    };
     private readonly DispatcherQueueTimer _next, _settle;
     private LyricsService? _service;
     private MediaSnapshot? _media;
@@ -26,15 +47,15 @@ internal sealed class LyricsPanel : Grid
     private CancellationTokenSource? _fetch;
     private int _active = -1;
     private bool _live, _synced = true, _autoScroll = true;
-    private double _size = 14, _currentSize = 18;
+    private double _size = 12, _currentSize = 15;
 
     public void Apply(bool preferSynced, LyricsTextSize size, bool autoScroll)
     {
         (double small, double large) = size switch
         {
-            LyricsTextSize.Small => (12d, 15d),
-            LyricsTextSize.Large => (16d, 22d),
-            _ => (14d, 18d),
+            LyricsTextSize.Small => (11d, 13d),
+            LyricsTextSize.Large => (14d, 18d),
+            _ => (12d, 15d),
         };
         if ((preferSynced, small, autoScroll) == (_synced, _size, _autoScroll))
             return;
@@ -47,32 +68,62 @@ internal sealed class LyricsPanel : Grid
 
     public LyricsPanel()
     {
-        RowDefinitions.Add(new() { Height = GridLength.Auto });
-        RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
+        ColumnDefinitions.Add(new() { Width = new(164) });
+        ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        ColumnDefinitions.Add(new() { Width = GridLength.Auto });
 
-        var header = new Grid { ColumnSpacing = 8, Padding = new(0, 0, 0, 4) };
-        header.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        // The pill: its own surface, a thin edge and a soft shadow.
+        var surface = new Border
+        {
+            CornerRadius = new(32), BorderThickness = new(1), Background = Token("IslandTileBrush"),
+            BorderBrush = Token("IslandStrokeBrush"), Translation = new(0, 0, 24), Shadow = new ThemeShadow(),
+        };
+        SetColumnSpan(surface, 4);
+        Children.Add(surface);
+
+        // Artwork and names are also the way back to Now Playing.
+        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetAutomationId(_heading, "LyricsHeading");
+        AutomationProperties.SetAutomationId(_artist, "LyricsArtist");
         AutomationProperties.SetAutomationId(_caption, "LyricsCaption");
-        _caption.VerticalAlignment = _heading.VerticalAlignment = VerticalAlignment.Center;
-        SetColumn(_caption, 1);
-        var back = new Button { Content = "Now playing", FontSize = 11, Padding = new(10, 2, 10, 2), MinHeight = 24 };
+        names.Children.Add(_heading);
+        names.Children.Add(_artist);
+        names.Children.Add(_caption);
+        var cover = new Grid(); // a note stands in for a track without artwork
+        cover.Children.Add(new FontIcon { Glyph = "\uE8D6", FontSize = 16, Opacity = 0.5 });
+        cover.Children.Add(_art);
+        _frame.Child = cover;
+        _frame.Background = Token("IslandChipIconBrush");
+        _artwork = new ImageBytes(_art, 96);
+        var track = new Grid { ColumnSpacing = 8 };
+        track.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        track.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        SetColumn(names, 1);
+        track.Children.Add(_frame);
+        track.Children.Add(names);
+        var back = new Button
+        {
+            Content = track, Margin = new(10, 0, 0, 0), Padding = new(4), HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Colors.Transparent),
+            BorderThickness = new(0), CornerRadius = new(14), VerticalAlignment = VerticalAlignment.Center,
+        };
         AutomationProperties.SetAutomationId(back, "LyricsBack");
+        AutomationProperties.SetName(back, "Back to now playing");
         back.Click += (_, _) => Closed?.Invoke();
-        SetColumn(back, 2);
-        header.Children.Add(_heading);
-        header.Children.Add(_caption);
-        header.Children.Add(back);
-        Children.Add(header);
+        Children.Add(back);
+
+        var divider = new Rectangle { Width = 1, Height = 44, Fill = Token("IslandStrokeBrush"), Margin = new(6, 0, 6, 0) };
+        SetColumn(divider, 1);
+        Children.Add(divider);
 
         _scroll.Content = _lines;
+        _scroll.Margin = new(0, 6, 0, 8);
         _scroll.SizeChanged += (_, _) => Centre(animate: false);
-        SetRow(_scroll, 1);
+        SetColumn(_scroll, 2);
         Children.Add(_scroll);
 
-        var notice = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 8 };
+        var notice = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 4 };
         _message.TextAlignment = TextAlignment.Center;
         _message.TextWrapping = TextWrapping.Wrap;
         AutomationProperties.SetAutomationId(_message, "LyricsMessage");
@@ -80,8 +131,30 @@ internal sealed class LyricsPanel : Grid
         _retry.Click += (_, _) => Look(immediately: true);
         notice.Children.Add(_message);
         notice.Children.Add(_retry);
-        SetRow(notice, 1);
+        SetColumn(notice, 2);
         Children.Add(notice);
+
+        _play = Round(_playIcon, 40, "Play", () => PlayPause?.Invoke());
+        _play.Background = new SolidColorBrush(ColorHelper.FromArgb(0x33, 0xFF, 0x6B, 0x5E));
+        _skip = Round(new FontIcon { Glyph = "\uEB9D", FontSize = 16 }, 32, "Next track", () => Next?.Invoke());
+        AutomationProperties.SetAutomationId(_play, "LyricsPlayPause");
+        AutomationProperties.SetAutomationId(_skip, "LyricsNext");
+        _buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 2, Margin = new(6, 0, 12, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _buttons.Children.Add(_play);
+        _buttons.Children.Add(_skip);
+        SetColumn(_buttons, 3);
+        Children.Add(_buttons);
+
+        // How far through the track, along the lower edge.
+        _rail = new Grid { Height = 2, Width = RailWidth, VerticalAlignment = VerticalAlignment.Bottom };
+        _rail.Children.Add(new Rectangle { Fill = Token("IslandStrokeBrush") });
+        _rail.Children.Add(_done);
+        SetColumnSpan(_rail, 4);
+        Children.Add(_rail);
 
         var queue = DispatcherQueue.GetForCurrentThread();
         _next = queue.CreateTimer();
@@ -94,6 +167,35 @@ internal sealed class LyricsPanel : Grid
         _settle.Tick += (_, _) => Fetch();
     }
 
+    public event Action? PlayPause;
+
+    public event Action? Next;
+
+    public void Parts(bool artwork, bool controls, bool progress)
+    {
+        _frame.Visibility = artwork ? Visibility.Visible : Visibility.Collapsed;
+        _buttons.Visibility = controls ? Visibility.Visible : Visibility.Collapsed;
+        _rail.Visibility = progress ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public void ShowArtwork(byte[]? artwork) => _artwork.Show(artwork);
+
+    public void ShowProgress(double fraction) => _done.Width = RailWidth * Math.Clamp(fraction, 0, 1);
+
+    private static Button Round(FontIcon icon, double size, string name, Action click)
+    {
+        var button = new Button
+        {
+            Content = icon, Width = size, Height = size, Padding = new(0), MinWidth = 0, CornerRadius = new(size / 2),
+            Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new(0),
+        };
+        AutomationProperties.SetName(button, name);
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    private static Brush Token(string key) => (Brush)Application.Current.Resources[key];
+
     public static bool Still { get; set; }
 
     public event Action? Closed;
@@ -103,7 +205,13 @@ internal sealed class LyricsPanel : Grid
     public void Show(MediaSnapshot media)
     {
         _media = media;
-        _heading.Text = media.Artist.Length > 0 ? $"{media.Title} · {media.Artist}" : media.Title;
+        _heading.Text = media.Title;
+        _artist.Text = media.Artist;
+        bool playing = media.State == PlaybackState.Playing;
+        _playIcon.Glyph = playing ? "\uF8AE" : "\uF5B0";
+        AutomationProperties.SetName(_play, playing ? "Pause" : "Play");
+        _play.IsEnabled = media.Can(playing ? MediaControls.Pause : MediaControls.Play);
+        _skip.IsEnabled = media.Can(MediaControls.Next);
         var wanted = new LyricsQuery(media.Title, media.Artist, media.Album,
             TimeSpan.FromSeconds(Math.Round(media.Duration.TotalSeconds)));
         if (wanted != _wanted)
@@ -184,6 +292,7 @@ internal sealed class LyricsPanel : Grid
         _lines.Padding = new(0); // a synced song leaves room above that plain lyrics must not keep
         var kind = _lyrics?.Kind;
         _caption.Text = kind == LyricsKind.Plain ? "Not synced" : kind == LyricsKind.Synced && !_synced ? "Synced lyrics off" : "";
+        _caption.Visibility = _caption.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         _message.Text = kind switch
         {
             null => "Looking for lyrics…",
@@ -198,10 +307,10 @@ internal sealed class LyricsPanel : Grid
 
         foreach (var line in _lyrics?.Lines ?? [])
         {
-            var text = Text(_size, Timed ? 0.4 : 0.85);
+            var text = Text(_size, Timed ? 0 : 0.85);
             text.Text = line.Text.Length > 0 ? line.Text : Timed ? "♪" : " ";
             text.TextWrapping = TextWrapping.Wrap;
-            text.TextTrimming = TextTrimming.None;
+            text.MaxLines = Timed ? 2 : 0;
             text.TextAlignment = TextAlignment.Center;
             if (!Still)
                 text.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(180) };
@@ -223,9 +332,9 @@ internal sealed class LyricsPanel : Grid
         int active = Lrc.ActiveIndex(lyrics.Lines, position);
         if (active != _active || force)
         {
-            Mark(_active, false);
             _active = active;
-            Mark(_active, true);
+            for (int i = 0; i < _lines.Children.Count; i++)
+                Mark(i);
             Centre(animate: !force);
         }
         if (_media.State == PlaybackState.Playing && Lrc.UntilNext(lyrics.Lines, position, _media.Rate) is { } wait)
@@ -235,14 +344,16 @@ internal sealed class LyricsPanel : Grid
         }
     }
 
-    private void Mark(int index, bool current)
+    /// <summary>The line being sung in full, the one before and after it faintly, the rest not at all.</summary>
+    private void Mark(int index)
     {
-        if (index < 0 || index >= _lines.Children.Count)
-            return;
         var line = (TextBlock)_lines.Children[index];
+        bool current = index == _active;
         line.FontSize = current ? _currentSize : _size;
         line.FontWeight = current ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
-        line.Opacity = current ? 1 : 0.4;
+        // Scrolling by hand is only possible with auto-scroll off, and then every line must be readable.
+        bool near = _active < 0 ? index < 2 : Math.Abs(index - _active) == 1;
+        line.Opacity = current ? 1 : near || !_autoScroll ? 0.45 : 0;
         AutomationProperties.SetAutomationId(line, current ? "LyricNow" : "");
     }
 
