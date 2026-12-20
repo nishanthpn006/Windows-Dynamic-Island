@@ -3,7 +3,7 @@ namespace Island.Core.Animation;
 /// <summary>Damped spring, retargetable mid-flight. <paramref name="unit"/> is the scale of the value: 1 for 0..1.</summary>
 public sealed class Spring(double unit = 1)
 {
-    private const double Stiffness = 420;
+    private const double Stiffness = 900;
     private const double DampingRatio = 0.82;
     private const double Step = 1.0 / 1000;
     private static readonly double Damping = 2 * DampingRatio * Math.Sqrt(Stiffness);

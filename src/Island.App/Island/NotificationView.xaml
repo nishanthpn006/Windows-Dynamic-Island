@@ -2,13 +2,15 @@
     x:Class="Island.App.Island.NotificationView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Padding="20,14,12,14" ColumnSpacing="12" AutomationProperties.LiveSetting="Polite">
+    <Border Margin="12,8,12,12" CornerRadius="14" Background="{StaticResource IslandTileBrush}"
+            VerticalAlignment="Center">
+    <Grid Padding="14,12,8,12" ColumnSpacing="12" AutomationProperties.LiveSetting="Polite">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="40" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <Border Width="40" Height="40" CornerRadius="10" Background="#22FFFFFF" VerticalAlignment="Top">
+        <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource IslandChipIconBrush}" VerticalAlignment="Top">
             <Grid>
                 <FontIcon Glyph="&#xEA8F;" FontSize="18" Opacity="0.7" />
                 <Image x:Name="Icon" Stretch="Uniform" />
@@ -27,4 +29,5 @@
             <FontIcon Glyph="&#xE711;" FontSize="12" />
         </Button>
     </Grid>
+    </Border>
 </UserControl>

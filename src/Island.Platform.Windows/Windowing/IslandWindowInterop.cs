@@ -23,6 +23,9 @@ public sealed class IslandWindowInterop : IIslandWindow
     /// <summary>Raised when the display arrangement or DPI changes, or the machine resumes.</summary>
     public event Action? DisplayChanged;
 
+    /// <summary>The mouse moved, anywhere on the desktop. Raised only after <see cref="WatchMouse"/>.</summary>
+    public event Action? MouseMoved;
+
     public IslandWindowInterop(Window window)
     {
         _window = window;
@@ -40,6 +43,17 @@ public sealed class IslandWindowInterop : IIslandWindow
 
     public static (int X, int Y)? CursorPosition =>
         Native.GetCursorPos(out var point) ? (point.X, point.Y) : null;
+
+    /// <summary>
+    /// Asks Windows to report mouse input even while the pointer is over another window. Nothing runs while
+    /// the mouse is still, and nothing sits in the system's input path as a hook would.
+    /// </summary>
+    public bool WatchMouse() => Native.RegisterRawInputDevices(
+        [new() { UsagePage = 1, Usage = 2, Flags = Native.RIDEV_INPUTSINK, Target = _hwnd }],
+        1, (uint)System.Runtime.InteropServices.Marshal.SizeOf<Native.RAWINPUTDEVICE>());
+
+    public static bool MouseButtonDown =>
+        Native.GetAsyncKeyState(0x01) < 0 || Native.GetAsyncKeyState(0x02) < 0;
 
     private nint _previousForeground;
 
@@ -142,6 +156,9 @@ public sealed class IslandWindowInterop : IIslandWindow
     {
         switch (msg)
         {
+            case Native.WM_INPUT:
+                MouseMoved?.Invoke();
+                break; // DefSubclassProc releases the input
             case Native.WM_NCCALCSIZE when wParam != 0:
                 return 0; // client area = whole window, so no frame line is drawn
             case Native.WM_ERASEBKGND:

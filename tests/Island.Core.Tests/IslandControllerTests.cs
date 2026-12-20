@@ -30,21 +30,49 @@ public class IslandControllerTests
         _controller.ExpandedChanged += _changes.Add;
     }
 
-    private void Expand()
+    private void Expand() => _controller.Send(IslandInput.PointerEntered);
+
+    [Fact]
+    public void Hover_opens_at_once_without_waiting_for_a_timer()
     {
         _controller.Send(IslandInput.PointerEntered);
-        _scheduler.Elapse();
+
+        Assert.Equal([true], _changes);
+        Assert.Equal(IslandState.Expanded, _controller.State);
+        Assert.Null(_scheduler.Delay);
     }
 
     [Fact]
-    public void Hover_expands_after_80_ms()
+    public void A_dismissed_island_stays_closed_while_the_pointer_has_not_left()
     {
-        _controller.Send(IslandInput.PointerEntered);
-        Assert.Equal(TimeSpan.FromMilliseconds(80), _scheduler.Delay);
-        Assert.Empty(_changes);
+        _controller.ReportPointer(inside: true);
+        _controller.Send(IslandInput.Dismiss);
+        _controller.ReportPointer(inside: true);
 
-        _scheduler.Elapse();
-        Assert.Equal([true], _changes);
+        Assert.False(_controller.Expanded);
+    }
+
+    [Fact]
+    public void Leaving_and_returning_opens_it_every_time()
+    {
+        for (int i = 0; i < 20; i++)
+        {
+            _controller.ReportPointer(inside: true);
+            Assert.True(_controller.Expanded);
+            _controller.ReportPointer(inside: false);
+            _scheduler.Elapse();
+            Assert.False(_controller.Expanded);
+        }
+    }
+
+    [Fact]
+    public void The_leave_grace_period_can_be_configured()
+    {
+        _controller.LeaveDelay = TimeSpan.FromMilliseconds(120);
+        Expand();
+        _controller.Send(IslandInput.PointerExited);
+
+        Assert.Equal(TimeSpan.FromMilliseconds(120), _scheduler.Delay);
     }
 
     [Fact]

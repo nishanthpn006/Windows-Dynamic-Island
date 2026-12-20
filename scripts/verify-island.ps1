@@ -88,6 +88,8 @@ $settings = @{ Mode = $Mode; Theme = $Theme; ReduceMotion = [bool]$ReduceMotion;
 if ($MonitorId) { $settings.MonitorId = $MonitorId }
 $settings | ConvertTo-Json | Set-Content (Join-Path $data 'settings.json') -Encoding utf8
 $fill = if ($Theme -eq 'Graphite') { '28,28,30' } else { '0,0,0' }
+# The black theme shades from #080808 to #050505, so a near match is asked for.
+function Test-Fill($rgb) { $want = $fill -split ','; $i = 0; -not ($rgb -split ',' | Where-Object { [math]::Abs([int]$_ - [int]$want[$i++]) -gt 9 }) }
 $gap = if ($Mode -eq 'Notch') { 0 } else { 8 }
 "--- mode=$Mode theme=$Theme reduceMotion=$ReduceMotion"
 $appArgs = @('--data-dir', "`"$data`"")
@@ -128,27 +130,38 @@ try {
     $mid = [int]($bmp.Width / 2)
     function Get-Rgb($x, $y) { $c = $bmp.GetPixel($x, $y); "$($c.R),$($c.G),$($c.B)" }
     Assert-That 'settings were loaded' ((Get-Log) -match "settings mode=$Mode theme=$Theme")
-    Assert-That 'pill has the theme colour' ((Get-Rgb $mid (Px 26)) -eq $fill) "($(Get-Rgb $mid (Px 26)))"
-    if ($Mode -eq 'Notch') {
-        $seam = @(-90, -45, 0, 45, 90 | Where-Object { (Get-Rgb ($mid + (Px $_)) 0) -ne $fill })
-        Assert-That 'notch touches the top edge with no seam' ($seam.Count -eq 0)
-        Assert-That 'top corner is square' ((Get-Rgb ($mid - (Px 99)) (Px 1)) -eq $fill)
-    } else {
-        Assert-That 'gap above pill is transparent' ((Get-Rgb $mid (Px 3)) -eq '255,0,255')
-        Assert-That 'top corner is rounded' ((Get-Rgb ($mid - (Px 99)) (Px 9)) -eq '255,0,255')
-    }
-    Assert-That 'bottom corner is rounded' ((Get-Rgb ($mid - (Px 99)) (Px ($gap + 35))) -eq '255,0,255')
-    Assert-That 'area under pill is transparent' ((Get-Rgb $mid (Px ($gap + 41))) -eq '255,0,255')
+    $drawn = @(foreach ($x in -90, -45, 0, 45, 90) { foreach ($y in 1, 10, 26, 40) {
+                if ((Get-Rgb ($mid + (Px $x)) (Px $y)) -ne '255,0,255') { "$x,$y" } } })
+    Assert-That 'the idle island is completely invisible' ($drawn.Count -eq 0) "($($drawn -join ' '))"
     $bmp.Dispose()
+    Assert-That 'and clicks pass through where it waits' ((Get-Owner $cx (Px 26)) -ne $app.Id)
 
-    Assert-That 'pill receives the pointer' ((Get-Owner $cx (Px 26)) -eq $app.Id)
-    Assert-That 'beside the pill passes through' ((Get-Owner ($r.L + 20) (Px 26)) -ne $app.Id)
-    Assert-That 'below the pill passes through' ((Get-Owner $cx (Px 100)) -ne $app.Id)
+    Move-Pointer $cx 1; Wait-Pumping 900
+    Assert-That 'the screen edge opens it' ((Get-LastState) -eq 'Expanded') "($(Get-LastState))"
+    $bmp = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+    $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size); $g.Dispose()
+    $bmp.Save((Join-Path $OutDir 'expanded.png'))
+    Assert-That 'the open island has the theme colour' (Test-Fill (Get-Rgb ($mid - (Px 200)) (Px ($gap + 100)))) "($(Get-Rgb ($mid - (Px 200)) (Px ($gap + 100))))"
+    if ($Mode -eq 'Notch') {
+        $seam = @(-200, -120, 0, 120, 200 | Where-Object { -not (Test-Fill (Get-Rgb ($mid + (Px $_)) 0)) })
+        Assert-That 'notch touches the top edge with no seam' ($seam.Count -eq 0)
+        Assert-That 'top corner is square' (Test-Fill (Get-Rgb ($mid - (Px 226)) (Px 1)))
+    } else {
+        Assert-That 'gap above the island is transparent' ((Get-Rgb $mid (Px 3)) -eq '255,0,255')
+        Assert-That 'top corner is rounded' ((Get-Rgb ($mid - (Px 229)) (Px 9)) -eq '255,0,255')
+    }
+    Assert-That 'bottom corner is rounded' ((Get-Rgb ($mid - (Px 229)) (Px ($gap + 195))) -eq '255,0,255')
+    $bmp.Dispose()
+    Assert-That 'open island receives the pointer' ((Get-Owner $cx (Px 26)) -eq $app.Id)
+    Assert-That 'beside the island passes through' ((Get-Owner ($r.L + 4) (Px 26)) -ne $app.Id)
+    Assert-That 'below the island passes through' ((Get-Owner $cx (Px ($gap + 215))) -ne $app.Id)
+    [U]::SetCursorPos($away[0], $away[1]) | Out-Null; Wait-Pumping 1200
+    Assert-That 'it disappears again' ((Get-Owner $cx (Px 26)) -ne $app.Id -and (Get-LastState) -eq 'Collapsed')
 
     $expandedOk = 0; $collapsedOk = 0
     foreach ($i in 1..$FastExits) {
         $opened = Get-Count 'expanded=True'; $closed = Get-Count 'expanded=False'
-        Move-Pointer $cx (Px 26); Wait-Pumping 700
+        Move-Pointer $cx (Px 26); Wait-Pumping 600
         if ((Get-Count 'expanded=True') -gt $opened) { $expandedOk++ }
         [U]::SetCursorPos($away[0], $away[1]) | Out-Null   # one jump, no movement afterwards
         Wait-Pumping 1200
@@ -182,7 +195,7 @@ try {
     Assert-That 'Ctrl+Alt+I closes again' ((Get-LastState) -eq 'Collapsed' -and [U]::GetForegroundWindow() -eq $keyboardFrom)
     Assert-That 'does not take focus again on hover' ([U]::GetForegroundWindow() -ne $h)
 
-    Move-Pointer $cx (Px 26); Wait-Pumping 700
+    Move-Pointer $cx (Px 26); Wait-Pumping 1100
     Assert-That 'hover still works after keyboard use' ((Get-LastState) -in 'Expanded', 'ClosePending') "($(Get-LastState))"
     [U]::SetCursorPos($away[0], $away[1]) | Out-Null; Wait-Pumping 1200
 
@@ -204,7 +217,11 @@ try {
         $visible = [U]::IsWindowVisible($h)
         $name = if ($case[1]) { 'hides over a fullscreen window' } else { 'stays over a maximised window' }
         Assert-That $name ($visible -ne $case[1]) "(visible=$visible)"
-        if (-not $case[1]) { Assert-That 'is drawn above the maximised window' ((Get-Owner $cx (Px 26)) -eq $app.Id) }
+        if (-not $case[1]) {
+            Move-Pointer $cx (Px 26); Wait-Pumping 600
+            Assert-That 'is drawn above the maximised window' ((Get-Owner $cx (Px 26)) -eq $app.Id)
+            [U]::SetCursorPos($away[0], $away[1]) | Out-Null; Wait-Pumping 1200
+        }
         $other.Close(); Wait-Pumping 800
         Assert-That "is visible after closing it" ([U]::IsWindowVisible($h))
         Assert-That 'and still topmost' (Test-OnTop)
@@ -212,6 +229,7 @@ try {
 
     # Switching between ordinary windows, each taking the foreground in turn.
     $others = foreach ($i in 1..3) { $w = New-Object Windows.Forms.Form; $w.StartPosition = 'Manual'; $w.Bounds = New-Object Drawing.Rectangle 0, 0, $screen.Width, ([int]($screen.Height / 2)); $w.Show(); $w }
+    Send-Keys 0x11, 0x12, 0x49; Wait-Pumping 900   # pinned open, so there is something to cover
     $covered = 0
     foreach ($i in 1..9) {
         $others[$i % 3].Activate(); Wait-Pumping 250
@@ -220,6 +238,7 @@ try {
     foreach ($w in $others) { $w.Close() }
     Wait-Pumping 500
     Assert-That 'stays above windows as they are switched' ($covered -eq 0) "($covered/9 covered)"
+    Send-Keys 0x11, 0x12, 0x49; Wait-Pumping 900
     # Whatever clears the topmost flag, switching windows must bring the island back.
     [U]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x13) | Out-Null
     $demoted = -not (Test-OnTop)
@@ -245,24 +264,34 @@ try {
         $by = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), $id
         $window.FindFirst('Descendants', $by)
     }
+    # Settings has a page per category; a control is only there while its page is open.
+    $pageOf = @{ Mode = 'General'; Restore = 'General'; Theme = 'Appearance'; ReduceMotion = 'Appearance'; Monitor = 'Position'
+        HorizontalOffset = 'Position'; VerticalOffset = 'Position'; HideInFullscreen = 'Position'; MediaEnabled = 'Music'; NotificationsEnabled = 'Notifications' }
+    function Open-Page($name) { (Find-Control "Nav_$name").GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Wait-Pumping 600 }
     $unreachable = @('Mode', 'Theme', 'Monitor', 'HorizontalOffset', 'VerticalOffset', 'HideInFullscreen', 'ReduceMotion', 'Restore' | Where-Object {
+        Open-Page $pageOf[$_]
         $c = Find-Control $_
         -not $c -or -not ($c.Current.IsKeyboardFocusable -or $c.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::IsKeyboardFocusableProperty), $true)))
     })
     Assert-That 'every setting is reachable by keyboard' ($unreachable.Count -eq 0) "($($unreachable -join ', '))"
     function Read-Saved { Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json }
+    Open-Page 'Appearance'
     $was = (Read-Saved).ReduceMotion
     (Find-Control 'ReduceMotion').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait-Pumping 800
     Assert-That 'a change is saved at once' ((Read-Saved).ReduceMotion -ne $was)
+    Open-Page 'Position'
     $moved = New-Object U+RECT
     (Find-Control 'HorizontalOffset').FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), 'InputBox')).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('40')
+    Open-Page 'General'
     (Find-Control 'Restore').SetFocus(); Wait-Pumping 800
     [U]::GetWindowRect($h, [ref]$moved) | Out-Null
     Assert-That 'and applied at once' ([math]::Abs($moved.L - $r.L - (40 - $HorizontalOffset) * $scale) -le 1) "($($r.L) -> $($moved.L))"
     (Find-Control 'Restore').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Wait-Pumping 800
+    $confirm = $window.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Restore'))
+    $confirm.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Wait-Pumping 800
     Assert-That 'restore defaults works' ((Read-Saved).HorizontalOffset -eq 0 -and (Read-Saved).Mode -eq 'Pill')
     # Defaults switch both back on; a real track or toast would move the Quit button.
-    foreach ($id in 'MediaEnabled', 'NotificationsEnabled') { (Find-Control $id).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait-Pumping 500 }
+    foreach ($id in 'MediaEnabled', 'NotificationsEnabled') { Open-Page $pageOf[$id]; (Find-Control $id).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait-Pumping 500 }
     $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close(); Wait-Pumping 1000
     Assert-That 'closing settings leaves the island running' ((Get-Count 'settings closed') -eq 1 -and -not $app.HasExited -and [U]::IsWindowVisible($h))
     Assert-That 'is topmost after the settings window' (Test-OnTop)
@@ -285,7 +314,7 @@ try {
     Assert-That 'taskbar work area unchanged' ((Get-WorkArea) -eq $workArea) "($workArea)"
 
     Move-Pointer $cx (Px 26); Wait-Pumping 900
-    Move-Pointer $cx (Px (131 + $gap)); Wait-Pumping 200
+    Move-Pointer $cx (Px (147 + $gap)); Wait-Pumping 200
     [U]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [U]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
     # Keep pumping: closing can wait on this script's own test window.
     $sw = [Diagnostics.Stopwatch]::StartNew()

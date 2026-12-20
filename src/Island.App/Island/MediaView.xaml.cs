@@ -1,4 +1,7 @@
+using Island.Core.Controls;
 using Island.Core.Media;
+using Island.Core.Settings;
+using Island.Platform.Windows.Controls;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -17,6 +20,9 @@ public sealed partial class MediaView : UserControl
     private MediaSnapshot? _media;
     private bool _writing, _sending, _live;
     private TimeSpan? _seekTarget;
+    private AudioService? _audio;
+    private bool _turning, _showLyrics, _progress = true;
+    private readonly LyricsPanel _lyrics = new() { Padding = new(18, 6, 18, 8), Visibility = Visibility.Collapsed };
 
     public MediaView()
     {
@@ -31,14 +37,49 @@ public sealed partial class MediaView : UserControl
         var release = new PointerEventHandler((_, _) => FinishSeek());
         Seek.AddHandler(PointerReleasedEvent, release, true);
         Seek.AddHandler(PointerCaptureLostEvent, release, true);
+
+        Volume.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _turning = true), true);
+        var letGo = new PointerEventHandler((_, _) => _turning = false);
+        Volume.AddHandler(PointerReleasedEvent, letGo, true);
+        Volume.AddHandler(PointerCaptureLostEvent, letGo, true);
+
+        Root.Children.Add(_lyrics);
+        _lyrics.Closed += () => ShowLyrics(false);
     }
 
-    /// <summary>True while the thumb is being dragged.</summary>
+    /// <summary>True while a thumb is being dragged.</summary>
     public bool IsSeeking { get; private set; }
+
+    public bool IsDragging => IsSeeking || _turning;
 
     public Control DefaultFocus => PlayPause;
 
+    internal void Attach(LyricsService lyrics) => _lyrics.Attach(lyrics);
+
     public void Attach(IMediaSessionService service) => _service = service;
+
+    internal void Attach(AudioService audio)
+    {
+        _audio = audio;
+        audio.Changed += ShowVolume;
+        ShowVolume();
+    }
+
+    /// <summary>Which parts are shown, and how lyrics look.</summary>
+    public void Apply(IslandSettings settings)
+    {
+        _progress = settings.ShowProgress;
+        ArtworkFrame.Visibility = settings.ShowArtwork ? Visibility.Visible : Visibility.Collapsed;
+        Transport.Visibility = settings.ShowPlaybackControls ? Visibility.Visible : Visibility.Collapsed;
+        LyricsButton.Visibility = settings.LyricsEnabled ? Visibility.Visible : Visibility.Collapsed;
+        _lyrics.Apply(settings.LyricsPreferSynced, settings.LyricsTextSize, settings.LyricsAutoScroll);
+        if (!settings.LyricsEnabled && _showLyrics)
+            ShowLyrics(false);
+        if (_media is not null)
+            Show(_media);
+    }
+
+    public void AllowVolume(bool allowed) => VolumeRow.Visibility = allowed ? Visibility.Visible : Visibility.Collapsed;
 
     public void Show(MediaSnapshot media)
     {
@@ -48,17 +89,18 @@ public sealed partial class MediaView : UserControl
         ToolTipService.SetToolTip(TitleText, TitleText.Text);
         StatusText.Text = $"{media.State} · {media.SourceName}";
         _artwork.Show(media.Artwork);
+        _lyrics.Show(media);
 
         bool playing = media.State == PlaybackState.Playing;
-        PlayPauseIcon.Glyph = playing ? "\uE769" : "\uE768";
+        PlayPauseIcon.Glyph = playing ? "\uF8AE" : "\uF5B0";
         AutomationProperties.SetName(PlayPause, playing ? "Pause" : "Play");
         PlayPause.IsEnabled = media.Can(playing ? MediaControls.Pause : MediaControls.Play);
         Next.IsEnabled = media.Can(MediaControls.Next);
         Previous.IsEnabled = media.Can(MediaControls.Previous);
 
-        Timeline.Visibility = media.Duration > TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
+        var timeline = _progress && media.Duration > TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
+        Seek.Visibility = ElapsedText.Visibility = DurationText.Visibility = timeline;
         Seek.IsEnabled = media.Can(MediaControls.Seek);
-        DurationText.Text = MediaRules.Time(media.Duration);
         _writing = true;
         Seek.Maximum = Math.Max(1, media.Duration.TotalSeconds);
         _writing = false;
@@ -74,6 +116,35 @@ public sealed partial class MediaView : UserControl
             IsSeeking = false;
         ShowPosition();
         UpdateClock();
+        _lyrics.SetLive(live && _showLyrics);
+    }
+
+    private void OnLyrics(object sender, RoutedEventArgs e) => ShowLyrics(true);
+
+    private void ShowLyrics(bool show)
+    {
+        _showLyrics = show;
+        Playing.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        _lyrics.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        _lyrics.SetLive(_live && show);
+        if (!show)
+            LyricsButton.Focus(FocusState.Programmatic);
+    }
+
+    private void ShowVolume()
+    {
+        var state = _audio?.Current;
+        Volume.IsEnabled = state is not null;
+        _writing = true;
+        if (!_turning)
+            Volume.Value = state?.Volume ?? 0;
+        _writing = false;
+    }
+
+    private void OnVolumeChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (!_writing)
+            _audio?.SetVolume(Percent.From(e.NewValue));
     }
 
     private void UpdateClock()
@@ -90,9 +161,16 @@ public sealed partial class MediaView : UserControl
             return;
         var position = _media.PositionNow(DateTimeOffset.UtcNow);
         ElapsedText.Text = MediaRules.Time(position);
+        ShowRemaining(position);
         _writing = true;
         Seek.Value = position.TotalSeconds;
         _writing = false;
+    }
+
+    private void ShowRemaining(TimeSpan position)
+    {
+        var left = (_media?.Duration ?? TimeSpan.Zero) - position;
+        DurationText.Text = "-" + MediaRules.Time(left > TimeSpan.Zero ? left : TimeSpan.Zero);
     }
 
     private void OnSeekChanged(object sender, RangeBaseValueChangedEventArgs e)
@@ -101,6 +179,7 @@ public sealed partial class MediaView : UserControl
             return;
         var target = TimeSpan.FromSeconds(e.NewValue);
         ElapsedText.Text = MediaRules.Time(target);
+        ShowRemaining(target);
         if (!IsSeeking) // the keyboard moves in steps, with no release to wait for
             SeekTo(target);
     }

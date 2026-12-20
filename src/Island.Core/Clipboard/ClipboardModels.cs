@@ -9,7 +9,8 @@ public sealed record ClipboardEntry(
 /// <summary>What another program just put on the clipboard.</summary>
 /// <param name="Formats">Names of the formats offered.</param>
 /// <param name="CanInclude">The "CanIncludeInClipboardHistory" flag, when the program set it.</param>
-public sealed record ClipboardCapture(string? Text, byte[]? Png, IReadOnlyCollection<string> Formats, int? CanInclude);
+public sealed record ClipboardCapture(
+    string? Text, byte[]? Png, IReadOnlyCollection<string> Formats, int? CanInclude, string? SourceApp = null);
 
 /// <summary>The Windows clipboard. Events arrive on the UI thread.</summary>
 public interface IClipboardSource : IDisposable

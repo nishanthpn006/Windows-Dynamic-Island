@@ -13,11 +13,23 @@ as a small black pill and expands when you point at it.
 - Borderless, always-on-top, transparent island window
 - Clicks outside the pill reach the windows behind it
 - Hover to expand, move away to collapse, with spring animation
+- Invisible while idle: nothing is drawn and clicks pass through. Moving the
+  pointer to the top centre of the screen opens it at once. The only things shown
+  while closed are a recording in progress and notifications set to stay compact
+- The pause before closing, the size of the area to point at, and hover itself
+  can be changed in Settings
 - Does not take focus on launch or on hover
 - Click to pin, keyboard toggle, and reduced motion
 - Repositions when the display arrangement or scaling changes, or on resume
 - Hides while another program is fullscreen on its monitor
-- Tray icon (Settings, Hide/Show, Quit) and a settings window
+- Tray icon (Settings, Hide/Show, Quit)
+- A settings window with a page per subject and a search box: island size,
+  corners, opacity and animation speed; hover behaviour; lyrics and player
+  parts; apps left out of notifications and clipboard history; which quick
+  controls show and in what order; pinned websites and programs; audio devices;
+  starting with Windows; clearing stored data
+- Lyrics for the playing track from LRCLIB, following playback when synced
+  (opening the view sends the title, artist, album and length to lrclib.net)
 - Now Playing for apps that use Windows media controls: artwork, title, artist,
   progress, play, pause, previous, next and seek
 - A notification card with queueing and dismissal
@@ -26,13 +38,19 @@ as a small black pill and expands when you point at it.
 - A file shelf: drop or pick files, open them later; originals are never touched
 - Volume, mute and brightness, and buttons that open parts of Windows Settings
 - Widgets: CPU, memory, each graphics card, battery, network speed, time and
-  date, arranged and sized as you like; the time and a low-battery warning on
-  the closed island
-- A weather widget, off until you turn it on. It is the only part that goes
-  online: it sends your chosen city's coordinates to
+  date, arranged and sized as you like; a low-battery warning on the closed
+  island
+- Screenshot, snip and screen recording (picture only, no sound), and six slots
+  for your own apps. Pictures go to `Pictures\Screenshots`, recordings to
+  `Videos\Recordings`; if Windows' Controlled folder access refuses those, both
+  go to `Island Captures` in your user profile
+- Pinned websites as cards, with each site's own icon
+- Choosing the output device and microphone, and muting them
+- Two things go online. Pinning a site asks that site, and only it, for its icon.
+  A weather widget, off until you turn it on, sends your chosen city's coordinates to
   [Open-Meteo](https://open-meteo.com/) (weather data by Open-Meteo.com, CC BY 4.0),
   whose free service is for non-commercial use
-- Tabs, also reachable with Ctrl+Tab and the arrow keys
+- A black island with a row of icons along the top (music, websites, notifications, communication, file shelf, clipboard, widgets, quick controls, shortcuts, audio, settings), also reachable with Ctrl+Tab and the arrow keys, and each section laid out as compact cards
 
 Clipboard history is best effort about secrets: copies that apps mark as private,
 private keys and card numbers are skipped, but not every password can be
@@ -40,7 +58,7 @@ recognised. See [Architecture](docs/ARCHITECTURE.md#clipboard).
 
 Measured on one machine (1920x1080, 125% scaling, 144 Hz): about 440 ms per
 transition, typically 137-147 fps, no measurable idle CPU, and 52-59 MB private
-working set (67 MB with the Widgets tab open). Details and limits are in the
+working set (67 MB with the Widgets section open, measured before the icon dock redesign). Details and limits are in the
 [roadmap](docs/ROADMAP.md).
 
 **Not yet verified:** multiple monitors, real scaling or resolution changes,

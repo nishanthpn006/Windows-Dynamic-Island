@@ -296,7 +296,7 @@ try {
     }
     Snap 'controls'
     if (-not $settingsWasOpen) {
-        $e = Find-All ([Windows.Automation.AutomationElement]::NameProperty) 'Open Wi-Fi' | Select-Object -First 1
+        $e = Find-All ([Windows.Automation.AutomationElement]::NameProperty) 'Open Night light' | Select-Object -First 1
         Click-On $e; Wait 3000
         Check 'shortcut opens Windows Settings' ([bool](Get-Process SystemSettings -ErrorAction SilentlyContinue))
         'Windows Settings was left open.'
@@ -326,21 +326,32 @@ try {
     [M]::keybd_event(0x11,0,0,[IntPtr]::Zero); [M]::keybd_event(0x12,0,0,[IntPtr]::Zero); Key 0x49; [M]::keybd_event(0x12,0,2,[IntPtr]::Zero); [M]::keybd_event(0x11,0,2,[IntPtr]::Zero); Wait 900
     Check 'keyboard opens on Home' (Has 'QuitButton')
     Key 0x09 -ctrl
-    Check 'Ctrl+Tab moves to Clipboard' (Has 'Search')
+    Check 'Ctrl+Tab moves to Websites' (Has 'AddSite')
+    Key 0x09 -ctrl
+    Check 'and on to Notifications' (Has 'NoNotifications')
+    Snap 'tabs-notifications'
+    Key 0x09 -ctrl
+    Check 'and on to Communication' (Has 'NoNotifications')
     Key 0x09 -ctrl
     Check 'and on to Files' (Has 'AddFiles')
     Key 0x09 -ctrl
-    Check 'and on to Controls' (Has 'Volume')
-    Snap 'tabs-controls'
+    Check 'and on to Clipboard' (Has 'Search')
     Key 0x27
     Check 'right arrow reaches Widgets' (Has 'Scroller')
     Key 0x27
-    Check 'and on to Notifications' (Has 'NoNotifications')
-    Snap 'tabs-notifications'
+    Check 'and on to Controls' (Has 'Volume')
+    Snap 'tabs-controls'
+    Key 0x27
+    Check 'and on to Shortcuts' (Has 'Snip')
+    Key 0x27
+    Check 'and on to Audio' (Has 'SoundSettings')
     Key 0x27
     Check 'and wraps to Home' (Has 'QuitButton')
-    Key 0x25; Key 0x25; Key 0x25
-    Check 'left arrow goes back' (Has 'Volume')
+    Key 0x25
+    Check 'left arrow goes back' (Has 'SoundSettings')
+    Key 0x25
+    Key 0x25
+    Check 'and further back' (Has 'Volume')
     Key 0x1B
     Check 'Escape closes' ((Last 'expanded=') -match 'False')
     Open-Island
@@ -385,10 +396,12 @@ finally {
         Start-Island 'island-buttons' @{ Version = 1; MediaEnabled = $false; NotificationsEnabled = $false }
         Wait 1500
         [T.Post]::PostMessage([T.Post]::FindWindow('STATIC', 'IslandTray'), 0x8001, [IntPtr]::Zero, [IntPtr]0x400) | Out-Null; Wait 2500
+        (Get-Ui 'Nav_Clipboard').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Wait 700
         Check 'settings window opens with clipboard off' ((Get-Ui 'ClipboardEnabled').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'Off')
         Open-Island; Click-Id 'ClipboardTab'; Wait 500; Click-Id 'TurnOn'; Wait 1500
         Check 'Turn on is saved' ((Saved).ClipboardEnabled)
         Check 'the open settings window follows' ((Get-Ui 'ClipboardEnabled').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'On')
+        (Get-Ui 'Nav_Controls').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Wait 700
         (Get-Ui 'ShowVolume').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait 700
         Check 'a later change there keeps it on' ((Saved).ClipboardEnabled -and -not (Saved).ShowVolume)
         $window = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Island settings'))

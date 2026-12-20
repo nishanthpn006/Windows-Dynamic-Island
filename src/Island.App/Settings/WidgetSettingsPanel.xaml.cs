@@ -44,8 +44,6 @@ public sealed partial class WidgetSettingsPanel : UserControl
         TimeFormat.ItemsSource = new[] { "As Windows", "12-hour", "24-hour" };
         TimeFormat.SelectedIndex = (int)settings.ClockFormat;
         ShowSeconds.IsOn = settings.Seconds;
-        ClockInPill.IsOn = settings.ClockInPill;
-        BatteryWarning.IsOn = settings.BatteryWarning;
         WeatherMinutes.Value = settings.WeatherMinutes;
         Chosen.Text = settings.Place is { } place ? $"City: {place.Name}, {place.Country}" : "No city chosen.";
         ShowList();
@@ -146,8 +144,6 @@ public sealed partial class WidgetSettingsPanel : UserControl
             SpeedUnit = (SpeedUnit)Units.SelectedIndex,
             ClockFormat = (ClockFormat)TimeFormat.SelectedIndex,
             Seconds = ShowSeconds.IsOn,
-            ClockInPill = ClockInPill.IsOn,
-            BatteryWarning = BatteryWarning.IsOn,
             WeatherMinutes = Number(WeatherMinutes, 30),
         };
         Changed?.Invoke();

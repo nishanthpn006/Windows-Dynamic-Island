@@ -78,6 +78,17 @@ artwork is missing. Titles and artists are never logged.
 `MediaRules.Choose` (Core) prefers playing over paused, then the session already
 shown, then the one Windows calls current.
 
+### Lyrics
+The Lyrics view (`LyricsPanel`) asks LRCLIB (`lrclib.net`, no key) through
+`LyricsService` in Core, only while the view can be seen and after a track has
+stayed for 0.6 s. The request carries title, artist, album and length, and
+nothing about the user. `/api/get` is tried first, then `/api/search`; a result
+is used only if the title, an artist and the length (within 3 s) match, and a
+synced one is preferred. Answers are kept in `lyrics.json` in the data folder
+(200 tracks; "nothing found" for one day). Failures are not kept, and a 429 is
+obeyed. The current line comes from the position Windows reports, with one timer
+set for the next line, so there is no separate clock to drift.
+
 ## Content and priority
 `IslandContentView` lays out exactly one of idle, media or notification, so
 cards cannot overlap. A notification covers media; media returns when the queue
@@ -91,14 +102,59 @@ the playback bars step on a 150 ms timer, and only while visible.
 XAML can report the pointer at a position it left long ago when new content
 appears there, so hover is checked against the real cursor.
 
+A closed island is not there to be pointed at: the window stays shown but its
+region is empty, so nothing is drawn or blocks clicks. Raw mouse input
+(`RIDEV_INPUTSINK`) reports movement over other windows without polling or a
+system-wide hook, and the cursor is compared with the collapsed footprint from
+the screen edge down. Only arriving there opens it, so a dismissed island does not
+reopen under a still pointer. A button held elsewhere never opens it (that would
+cover snap layouts); the footprint takes input unseen so a file drag can.
+
 ## Tabs
-The open island has Home, Clipboard, Files, Controls, Widgets and Notifications
-tabs.
+The open island has a row of icons: Home (music), Websites, Notifications,
+Communication, File shelf, Clipboard, Widgets, Controls, Shortcuts and Audio,
+then a button that opens Settings. Websites and the app slots of Shortcuts are
+kept in `pins.json` (`Links/Pins.cs`): only http and https addresses and `.exe`
+or `.lnk` paths are accepted, on input and again on load. Communication lists the
+notifications whose app name is a messaging app's. Audio reuses `AudioService`,
+once for the output and once for the microphone. Its device list is drawn
+inside the tab. Colours and
+styles shared by the sections are in `Themes/IslandStyles.xaml`. Tooltips and
+lists stay inside the window region, so nothing opens in a popup that would be
+cut off. Do not put an `OpacityTransition` in a control template there: it crashed
+WinUI with an access violation a few seconds after launch.
 `TabSelection` (Core) remembers the user's tab; an island that opened by itself
-shows Home. A notification card covers whichever tab is showing, and waits while
+shows Home. The
+Notifications section lists up to 20 notifications of this session from
+`NotificationQueue.Recent`, held in memory only. An arriving card covers
+whichever other tab is showing, and waits while
 the user is typing, dragging or picking files. Those also `Hold` the state
 machine, so the island does not close under them. Views follow their data only
 while they can be seen.
+
+## Site icons
+`SiteIcons` (Core) asks a pinned site for `/apple-touch-icon.png`, then
+`/favicon.ico`, without cookies and without the pinned page's path. Only PNG, ICO,
+JPEG or GIF up to 256 KB is kept, in `icons/`. No third-party icon service is
+used; a site without either file shows a letter. Icons declared only in the
+page's HTML are not read.
+
+## Capture
+`Screenshot` copies one monitor with GDI and writes a PNG; the island leaves
+itself out with `SetWindowDisplayAffinity`. `ScreenRecorder` uses
+`Windows.Graphics.Capture` and `MediaTranscoder` to write H.264 MP4 at 30 frames a
+second, without sound. Windows draws its border around the screen while it runs,
+the closed island shows a red dot and the time, and the tray menu can stop it.
+Quitting waits for the file to be finished; a killed process or a shutdown leaves
+a file that will not play. Each changed frame is copied to main memory, which
+costs processor time on large screens.
+
+## Choosing audio devices
+Windows has no documented call that changes the default device. `AudioService.Use`
+calls `IPolicyConfig`, the undocumented interface Windows' own sound settings
+use, for the console, multimedia and communications roles. A later Windows may
+change it; the app then reports that the switch failed, and Sound settings still
+works.
 
 ## Clipboard
 `WindowsClipboard` (Platform) listens with `AddClipboardFormatListener` and reads
@@ -117,8 +173,18 @@ The paths are kept in `shelf.json`, which is not encrypted.
 ## Quick controls
 Volume and mute use Core Audio and follow changes made elsewhere while the tab is
 visible. Brightness uses DDC/CI, or the laptop panel driver (`\\.\LCD`) when the
-island is on the primary display. The buttons below open parts of Windows and
-show no on or off state, because the app does not change those settings.
+island is on the primary display, and is re-read when Windows reports that the
+panel's level changed.
+
+| Control | How | Changes made elsewhere |
+|---|---|---|
+| Wi-Fi, Bluetooth | `Windows.Devices.Radios` | `Radio.StateChanged` |
+| Power mode | `PowerSetUserConfigured{AC,DC}PowerMode` | re-read every 2 s while visible (Windows sends nothing) |
+| Do not disturb | read only: `ToastNotificationManagerForUser.NotificationMode` | `NotificationModeChanged` |
+| Energy saver | read only: `PowerManager.EnergySaverStatus` | its event |
+| Night light, Airplane mode | no supported API, no state shown | none |
+
+Controls that cannot be switched open the matching page of Settings.
 
 ## Widgets
 Arithmetic and formatting are in Core (`Widgets/`, `Weather/`); Windows readings
@@ -157,3 +223,20 @@ per-user store (0x800B0109), so that one step is machine-wide and elevated.
 `-Remove` undoes it. Without registration the
 app runs as before. `WindowsNotificationSource` is used only when the process has
 identity, and asks Windows for consent from the UI thread.
+
+## Settings
+`settings.json` is the one record of every choice, with one exception: starting
+with Windows is the current user's `Run` registry entry, which is what Task
+Manager shows, so the two cannot disagree. A missing field takes its default, so
+older files load unchanged; out-of-range values are clamped on load.
+
+The settings window saves by changing the stored record, never by building a new
+one from its controls, so a value it has no control for is kept. The island
+applies every save at once.
+
+The island window is made big enough for the largest island size; the pill is
+scaled inside it and the clipping region scaled to match. Deliberately not
+offered, because they could not do anything: "start minimised" and "close to
+tray" (there is no main window), turning off idle invisibility or adding an idle
+clock (both settled behaviour), and hotkeys for screenshot and recording (there
+are none).

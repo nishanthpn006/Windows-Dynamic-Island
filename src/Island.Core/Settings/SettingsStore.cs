@@ -78,5 +78,13 @@ public sealed class SettingsStore(string directory)
         NotificationSeconds = Math.Clamp(settings.NotificationSeconds, 2, 30),
         ClipboardLimit = Math.Clamp(settings.ClipboardLimit, 10, 200),
         Widgets = (settings.Widgets ?? new()).Clamp(),
+        LeaveDelayMilliseconds = Math.Clamp(settings.LeaveDelayMilliseconds, 0, 2000),
+        HoverPercent = Math.Clamp(settings.HoverPercent, 50, 200),
+        SizePercent = Math.Clamp(settings.SizePercent, 80, 120),
+        CornerRadius = Math.Clamp(settings.CornerRadius, 8, 36),
+        AnimationSpeedPercent = Math.Clamp(settings.AnimationSpeedPercent, 50, 200),
+        OpacityPercent = Math.Clamp(settings.OpacityPercent, 60, 100),
+        HotkeyLetter = settings.HotkeyLetter is { Length: 1 } k && char.IsAsciiLetter(k[0]) ? k.ToUpperInvariant() : "I",
+        MaxPinnedSites = Math.Clamp(settings.MaxPinnedSites, 1, 8),
     };
 }

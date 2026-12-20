@@ -5,6 +5,18 @@ namespace Island.Core.Clipboard;
 /// <summary>Decides whether a copy may be remembered, and as what.</summary>
 public static class ClipboardRules
 {
+    /// <summary>A lone web address, which the list shows as a link.</summary>
+    public static bool IsLink(string? text)
+    {
+        var trimmed = text.AsSpan().Trim();
+        if (trimmed.IsEmpty || trimmed.Length > 2048 || trimmed.IndexOfAny(" \t\r\n") >= 0)
+            return false;
+        if (trimmed.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
+            return trimmed.Length > 4;
+        return Uri.TryCreate(trimmed.ToString(), UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    }
+
     public const int MaxTextLength = 100_000;
     public const int MaxImageBytes = 32 * 1024 * 1024;
 
@@ -13,6 +25,8 @@ public static class ClipboardRules
         // Set by password managers and others to ask history tools to look away.
         if (capture.CanInclude == 0 || capture.Formats.Any(f =>
                 f is "ExcludeClipboardContentFromMonitorProcessing" or "Clipboard Viewer Ignore"))
+            return null;
+        if (capture.SourceApp is { } app && settings.ClipboardExcludedApps?.Any(e => Name(e) == Name(app)) == true)
             return null;
 
         if (settings.ClipboardText && !string.IsNullOrEmpty(capture.Text))
@@ -24,6 +38,12 @@ public static class ClipboardRules
         return settings.ClipboardImages && capture.Png is { Length: > 0 and <= MaxImageBytes }
             ? ClipboardKind.Image
             : null;
+    }
+
+    private static string Name(string program)
+    {
+        string name = program.Trim().ToLowerInvariant();
+        return name.EndsWith(".exe", StringComparison.Ordinal) ? name[..^4] : name;
     }
 
     /// <summary>A private key, or nothing but a valid card number. Deliberately narrow.</summary>

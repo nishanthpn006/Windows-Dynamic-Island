@@ -22,7 +22,9 @@ public sealed class WidgetSettingsTests : IDisposable
     public void By_default_every_widget_but_weather_is_on()
     {
         var shown = new WidgetSettings().Visible();
-        Assert.Equal(Enum.GetValues<WidgetKind>().Except([WidgetKind.Weather]), Kinds(shown));
+        Assert.Equal(
+            [WidgetKind.Date, WidgetKind.Clock, WidgetKind.Battery, WidgetKind.Cpu, WidgetKind.Memory, WidgetKind.Gpu,
+             WidgetKind.Network], Kinds(shown));
     }
 
     [Fact]
@@ -46,9 +48,9 @@ public sealed class WidgetSettingsTests : IDisposable
     }
 
     [Theory]
-    [InlineData(WidgetKind.Memory, -1, 0)]
-    [InlineData(WidgetKind.Memory, 1, 2)]
-    [InlineData(WidgetKind.Cpu, -1, 0)] // already first
+    [InlineData(WidgetKind.Memory, -1, 3)]
+    [InlineData(WidgetKind.Memory, 1, 5)]
+    [InlineData(WidgetKind.Date, -1, 0)] // already first
     [InlineData(WidgetKind.Weather, 1, 7)] // already last
     public void Widgets_move_one_place_and_stop_at_the_ends(WidgetKind kind, int step, int index)
     {
@@ -64,7 +66,7 @@ public sealed class WidgetSettingsTests : IDisposable
         var widgets = new WidgetSettings(
             Items: WidgetList.Move(WidgetList.Defaults, WidgetKind.Clock, -5), RefreshSeconds: 5, Graphs: false,
             GpuName: "Adapter", SpeedUnit: SpeedUnit.Megabytes, ClockFormat: ClockFormat.Hours12, Seconds: true,
-            ClockInPill: false, BatteryWarning: false, Place: new Place("Chennai", "India", 13.08, 80.27), WeatherMinutes: 60);
+            Place: new Place("Chennai", "India", 13.08, 80.27), WeatherMinutes: 60);
         store.Save(new IslandSettings { Widgets = widgets });
 
         var loaded = store.Load().Widgets;

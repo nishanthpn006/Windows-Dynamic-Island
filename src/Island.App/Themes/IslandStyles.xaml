@@ -1,0 +1,179 @@
+<!-- Modular Icon Dock, dark glass. The island is always dark, so these are fixed colors. -->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="IslandTileBrush" Color="#FF1B1B1D" />
+    <SolidColorBrush x:Key="IslandTileHoverBrush" Color="#FF27272A" />
+    <SolidColorBrush x:Key="IslandTilePressedBrush" Color="#FF323236" />
+    <SolidColorBrush x:Key="IslandStrokeBrush" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="IslandMutedTextBrush" Color="#99FFFFFF" />
+    <!-- A card that is on, and the circle behind its icon. -->
+    <SolidColorBrush x:Key="IslandOnBrush" Color="#FF152F4A" />
+    <SolidColorBrush x:Key="IslandAccentBrush" Color="#FF0A84FF" />
+    <SolidColorBrush x:Key="IslandChipIconBrush" Color="#FF2E2E31" />
+    <!-- Light surfaces (sliders, the chosen segment or filter) and the ink drawn on them. -->
+    <SolidColorBrush x:Key="IslandBarBrush" Color="#FFEDECE8" />
+    <SolidColorBrush x:Key="IslandInkBrush" Color="#FF161616" />
+    <SolidColorBrush x:Key="IslandGoodBrush" Color="#FF30D158" />
+    <CornerRadius x:Key="IslandCardRadius">14</CornerRadius>
+
+    <!-- One icon of the dock: no label, a dot under the section that is showing. -->
+    <Style x:Key="DockButton" TargetType="ToggleButton">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid x:Name="Root" Background="Transparent" CornerRadius="9">
+                        <ContentPresenter x:Name="Icon" Content="{TemplateBinding Content}" Opacity="0.5"
+                                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                          Foreground="White" Margin="0,0,0,4">
+                        </ContentPresenter>
+                        <Rectangle x:Name="Dot" Width="4" Height="4" RadiusX="1" RadiusY="1" Fill="White" Opacity="0"
+                                   VerticalAlignment="Bottom" Margin="0,0,0,1">
+                        </Rectangle>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{StaticResource IslandTileHoverBrush}" />
+                                        <Setter Target="Icon.Opacity" Value="0.9" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{StaticResource IslandTilePressedBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Icon.Opacity" Value="1" />
+                                        <Setter Target="Dot.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{StaticResource IslandTileHoverBrush}" />
+                                        <Setter Target="Icon.Opacity" Value="1" />
+                                        <Setter Target="Dot.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{StaticResource IslandTilePressedBrush}" />
+                                        <Setter Target="Icon.Opacity" Value="1" />
+                                        <Setter Target="Dot.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedDisabled" />
+                                <VisualState x:Name="Indeterminate" />
+                                <VisualState x:Name="IndeterminatePointerOver" />
+                                <VisualState x:Name="IndeterminatePressed" />
+                                <VisualState x:Name="IndeterminateDisabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Small round buttons: transport, pin, delete, dismiss. -->
+    <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="15" />
+    </Style>
+
+    <Style x:Key="ChipButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Padding" Value="10,3" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Background" Value="{StaticResource IslandTileBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="12" />
+    </Style>
+
+    <Style x:Key="ChipToggle" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Padding" Value="10,3" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Background" Value="{StaticResource IslandTileBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="13" />
+    </Style>
+
+    <!-- A list row drawn as a card. -->
+    <Style x:Key="CardRow" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+        <Setter Property="Background" Value="{StaticResource IslandTileBrush}" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Margin" Value="0,0,0,6" />
+        <Setter Property="Padding" Value="10,0,6,0" />
+        <Setter Property="MinHeight" Value="48" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+
+    <!-- A tall bar that fills from the bottom, for volume and brightness. -->
+    <Style x:Key="LevelBar" TargetType="Slider">
+        <Setter Property="Orientation" Value="Vertical" />
+        <Setter Property="IsThumbToolTipEnabled" Value="False" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Width" Value="60" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid x:Name="SliderContainer" Background="Transparent" CornerRadius="18">
+                        <Grid x:Name="VerticalTemplate">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Rectangle x:Name="VerticalTrackRect" Grid.RowSpan="3" Fill="{StaticResource IslandTileBrush}"
+                                       RadiusX="18" RadiusY="18" />
+                            <Thumb x:Name="VerticalThumb" Grid.Row="1" Height="0" Width="60" Opacity="0" />
+                            <Rectangle x:Name="VerticalDecreaseRect" Grid.Row="2" Fill="{StaticResource IslandBarBrush}"
+                                       RadiusX="18" RadiusY="18" />
+                        </Grid>
+                        <Grid x:Name="HorizontalTemplate" Visibility="Collapsed">
+                            <Rectangle x:Name="HorizontalTrackRect" />
+                            <Rectangle x:Name="HorizontalDecreaseRect" />
+                            <Thumb x:Name="HorizontalThumb" />
+                        </Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Pressed" />
+                                <VisualState x:Name="PointerOver" />
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="SliderContainer.Opacity" Value="0.35" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A card in a sideways row: clipboard entries and shelf files. -->
+    <Style x:Key="CardCell" TargetType="ListViewItem" BasedOn="{StaticResource CardRow}">
+        <Setter Property="Width" Value="136" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+    </Style>
+</ResourceDictionary>

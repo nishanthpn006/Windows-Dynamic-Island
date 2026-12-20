@@ -27,7 +27,7 @@ internal sealed class WidgetsFeature : IDisposable
     private CpuTimes? _previousCpu;
     private NetworkSample? _previousNetwork;
     private long _previousAt;
-    private bool _live, _pillClock, _sampling, _fetching, _failed;
+    private bool _live, _sampling, _fetching, _failed;
 
     public WidgetsFeature(string dataDirectory, ILogger logger, DispatcherQueue queue)
     {
@@ -39,7 +39,7 @@ internal sealed class WidgetsFeature : IDisposable
         _timer = queue.CreateTimer();
         _timer.Tick += (_, _) => Sample();
 
-        // Followed all the time, at no cost: the collapsed pill warns about a low battery.
+        // Followed all the time, at no cost, so the widget and controls are right when opened.
         Battery = BatteryReader.Read();
         _battery.Changed += () => queue.TryEnqueue(() =>
         {
@@ -84,18 +84,7 @@ internal sealed class WidgetsFeature : IDisposable
         Updated?.Invoke();
     }
 
-    /// <summary>The collapsed pill is showing the time.</summary>
-    public void SetPillClock(bool shown)
-    {
-        if (shown == _pillClock)
-            return;
-        _pillClock = shown;
-        RunClock();
-        if (shown)
-            Updated?.Invoke(); // it may have been away for a while
-    }
-
-    private void RunClock() => _clock.Run(_live || _pillClock, _live && Settings.Seconds && Wants(WidgetKind.Clock));
+    private void RunClock() => _clock.Run(_live, _live && Settings.Seconds && Wants(WidgetKind.Clock));
 
     public void SetLive(bool live)
     {

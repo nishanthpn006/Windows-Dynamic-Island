@@ -7,25 +7,26 @@ namespace Island.Platform.Windows.Tray;
 public sealed class TrayIcon : IDisposable
 {
     private const uint CallbackMessage = Native.WM_APP + 1;
-    private const int Settings = 1, Toggle = 2, Quit = 3;
+    private const int Settings = 1, Toggle = 2, Quit = 3, StopRecording = 4;
 
     private readonly nint _hwnd;
     private readonly Native.SubclassProc _subclassProc; // held so the GC keeps the callback alive
     private readonly uint _taskbarCreated = Native.RegisterWindowMessage("TaskbarCreated");
-    private readonly Func<bool> _islandHidden;
+    private readonly Func<bool> _islandHidden, _recording;
 
     public event Action? SettingsRequested;
     public event Action? ToggleRequested;
     public event Action? QuitRequested;
+    public event Action? StopRecordingRequested;
 
     /// <summary>False while there is no taskbar to hold the icon.</summary>
     public bool Added { get; private set; }
 
     public event Action<bool>? Placed;
 
-    public TrayIcon(Func<bool> islandHidden)
+    public TrayIcon(Func<bool> islandHidden, Func<bool> recording)
     {
-        _islandHidden = islandHidden;
+        (_islandHidden, _recording) = (islandHidden, recording);
         // A hidden top-level window of its own: message-only windows never hear TaskbarCreated.
         _hwnd = Native.CreateWindowEx(0x80 /* toolwindow */, "STATIC", "IslandTray", 0, 0, 0, 0, 0, 0, 0, 0, 0);
         _subclassProc = WindowProc;
@@ -77,6 +78,8 @@ public sealed class TrayIcon : IDisposable
     private void ShowMenu(int x, int y)
     {
         nint menu = Native.CreatePopupMenu();
+        if (_recording()) // the island may be hidden behind a full-screen app
+            Native.AppendMenu(menu, Native.MF_STRING, StopRecording, "Stop &recording");
         Native.AppendMenu(menu, Native.MF_STRING, Settings, "&Settings");
         Native.AppendMenu(menu, Native.MF_STRING, Toggle, _islandHidden() ? "S&how island" : "&Hide island");
         Native.AppendMenu(menu, Native.MF_SEPARATOR, 0, null);
@@ -86,7 +89,8 @@ public sealed class TrayIcon : IDisposable
         int choice = Native.TrackPopupMenu(menu, Native.TPM_RETURNCMD | Native.TPM_RIGHTBUTTON, x, y, 0, _hwnd, 0);
         Native.DestroyMenu(menu);
 
-        (choice switch { Settings => SettingsRequested, Toggle => ToggleRequested, Quit => QuitRequested, _ => null })?
+        (choice switch { Settings => SettingsRequested, Toggle => ToggleRequested, Quit => QuitRequested,
+            StopRecording => StopRecordingRequested, _ => null })?
             .Invoke();
     }
 

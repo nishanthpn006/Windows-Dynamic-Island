@@ -6,6 +6,24 @@ namespace Island.Core.Notifications;
 public sealed record NotificationItem(
     uint Id, string AppName, string Title, string Body, byte[]? Icon = null);
 
+/// <summary>Which notifications the Communication section lists, told by the sending app's name.</summary>
+public static class MessagingApps
+{
+    public static IReadOnlyList<string> Names { get; } =
+        ["whatsapp", "teams", "slack", "discord", "telegram", "signal", "messenger", "skype", "outlook", "mail",
+         "phone link", "zoom", "google chat"];
+
+    public static bool Includes(string app) => Names.Any(n => app.Contains(n, StringComparison.OrdinalIgnoreCase));
+}
+
+public static class NotificationRules
+{
+    /// <summary>False for an app the user excluded, or a messaging app while communication is off.</summary>
+    public static bool Allows(string app, Settings.IslandSettings settings) =>
+        settings.NotificationExcludedApps?.Any(e => e.Trim().Equals(app, StringComparison.OrdinalIgnoreCase)) != true
+        && (settings.CommunicationEnabled || !MessagingApps.Includes(app));
+}
+
 public enum NotificationAccess { Available, Denied, NeedsPackageIdentity, Unsupported }
 
 /// <summary>Where notifications come from. Events arrive on the UI thread.</summary>
@@ -28,14 +46,24 @@ public sealed class UnavailableNotificationSource(NotificationAccess access) : I
     public void Dispose() { }
 }
 
+/// <summary>One notification of this session, for the list. Held in memory only; never written or logged.</summary>
+public sealed record RecentNotification(NotificationItem Item, DateTimeOffset At);
+
 /// <summary>Shows one notification at a time, each for the same length of time, in order of arrival.</summary>
-public sealed class NotificationQueue(IDelayScheduler scheduler)
+public sealed class NotificationQueue(IDelayScheduler scheduler, TimeProvider? time = null)
 {
     /// <summary>A burst keeps only the newest of those still waiting.</summary>
     public const int MaxWaiting = 5;
 
     private readonly List<NotificationItem> _waiting = [];
     private bool _held;
+    private readonly List<RecentNotification> _recent = [];
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
+    public const int MaxRecent = 20;
+
+    /// <summary>Newest first. Kept after the card goes, until cleared here or removed in Windows.</summary>
+    public IReadOnlyList<RecentNotification> Recent => _recent;
 
     public TimeSpan Duration { get; set; } = TimeSpan.FromSeconds(5);
     public NotificationItem? Current { get; private set; }
@@ -44,6 +72,7 @@ public sealed class NotificationQueue(IDelayScheduler scheduler)
 
     public void Add(NotificationItem item)
     {
+        Keep(item);
         if (Current?.Id == item.Id)
         {
             Current = item;
@@ -69,9 +98,10 @@ public sealed class NotificationQueue(IDelayScheduler scheduler)
     /// <summary>Removed by the user here, or elsewhere in Windows.</summary>
     public void Remove(uint id)
     {
+        bool listed = _recent.RemoveAll(r => r.Item.Id == id) > 0;
         if (Current?.Id == id)
             Dismiss();
-        else if (_waiting.RemoveAll(w => w.Id == id) > 0)
+        else if (_waiting.RemoveAll(w => w.Id == id) > 0 || listed)
             Changed?.Invoke();
     }
 
@@ -87,9 +117,27 @@ public sealed class NotificationQueue(IDelayScheduler scheduler)
 
     public void Clear()
     {
+        bool listed = _recent.Count > 0;
         _waiting.Clear();
+        _recent.Clear();
         if (Current is not null)
             Show(null);
+        else if (listed)
+            Changed?.Invoke();
+    }
+
+    /// <summary>An update takes the place of what it updates, keeping its time.</summary>
+    private void Keep(NotificationItem item)
+    {
+        int at = _recent.FindIndex(r => r.Item.Id == item.Id);
+        if (at >= 0)
+        {
+            _recent[at] = _recent[at] with { Item = item };
+            return;
+        }
+        _recent.Insert(0, new(item, _time.GetUtcNow()));
+        if (_recent.Count > MaxRecent)
+            _recent.RemoveAt(MaxRecent);
     }
 
     /// <summary>Keeps the current card while the user is on it; the full time restarts afterwards.</summary>

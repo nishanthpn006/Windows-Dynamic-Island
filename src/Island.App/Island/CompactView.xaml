@@ -7,29 +7,16 @@
         <Border x:Name="ArtworkFrame" Width="24" Height="24" CornerRadius="6" Background="#22FFFFFF"
                 HorizontalAlignment="Left">
             <Grid>
-                <FontIcon x:Name="Glyph" Glyph="&#xE8D6;" FontSize="12" Opacity="0.7" />
+                <FontIcon Glyph="&#xEA8F;" FontSize="12" Opacity="0.7" />
                 <Image x:Name="Artwork" Stretch="UniformToFill" />
             </Grid>
         </Border>
         <TextBlock x:Name="Label" FontSize="12" Margin="32,0,0,0" VerticalAlignment="Center"
                    TextTrimming="CharacterEllipsis" />
-        <TextBlock x:Name="Clock" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
-        <StackPanel x:Name="LowBattery" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right"
-                    VerticalAlignment="Center" Visibility="Collapsed">
-            <FontIcon Glyph="&#xE851;" FontSize="13" Foreground="OrangeRed" />
-            <TextBlock x:Name="LowBatteryText" FontSize="11" Foreground="OrangeRed" />
-        </StackPanel>
-        <StackPanel x:Name="Bars" Orientation="Horizontal" Spacing="3" HorizontalAlignment="Right"
-                    VerticalAlignment="Center" Height="14">
-            <Rectangle Width="3" Fill="White" RadiusX="1.5" RadiusY="1.5" RenderTransformOrigin="0.5,0.5">
-                <Rectangle.RenderTransform><ScaleTransform x:Name="Bar1" ScaleY="0.5" /></Rectangle.RenderTransform>
-            </Rectangle>
-            <Rectangle Width="3" Fill="White" RadiusX="1.5" RadiusY="1.5" RenderTransformOrigin="0.5,0.5">
-                <Rectangle.RenderTransform><ScaleTransform x:Name="Bar2" ScaleY="0.8" /></Rectangle.RenderTransform>
-            </Rectangle>
-            <Rectangle Width="3" Fill="White" RadiusX="1.5" RadiusY="1.5" RenderTransformOrigin="0.5,0.5">
-                <Rectangle.RenderTransform><ScaleTransform x:Name="Bar3" ScaleY="0.6" /></Rectangle.RenderTransform>
-            </Rectangle>
+        <StackPanel x:Name="Recording" Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right"
+                    VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="Recording">
+            <Ellipse Width="8" Height="8" Fill="#FF453A" VerticalAlignment="Center" />
+            <TextBlock x:Name="RecordingText" FontSize="11" />
         </StackPanel>
     </Grid>
 </UserControl>

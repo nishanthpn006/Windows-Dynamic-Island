@@ -16,6 +16,15 @@ public static class Shortcuts
         new("taskmanager", "Task Manager", "taskmgr.exe", "\uE9D9"),
     ];
 
+    /// <summary>Every tile of Quick Controls, in the order used until another is chosen.</summary>
+    public static IReadOnlyList<string> Tiles { get; } =
+        ["wifi", "bluetooth", "nightlight", "dnd", "mute", "battery", "airplane", "settings", "taskmanager"];
+
+    /// <summary>The tiles to show: the chosen order first, then any it does not name.</summary>
+    public static IReadOnlyList<string> Arrange(
+        IReadOnlyCollection<string>? order, IReadOnlyCollection<string>? hidden) =>
+        [.. (order ?? []).Where(Tiles.Contains).Concat(Tiles).Distinct().Where(id => hidden?.Contains(id) != true)];
+
     public static IReadOnlyList<Shortcut> Visible(IReadOnlyCollection<string>? hidden) =>
         hidden is null ? All : [.. All.Where(s => !hidden.Contains(s.Id))];
 }

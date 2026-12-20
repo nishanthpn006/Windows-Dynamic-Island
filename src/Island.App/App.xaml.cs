@@ -47,10 +47,12 @@ public partial class App : Application
         UnhandledException += (_, e) => logger.LogError(e.Exception, "Unhandled exception");
 
         _window = _services.GetRequiredService<IslandWindow>();
-        var tray = new TrayIcon(() => _window.HiddenByUser);
+        var tray = new TrayIcon(() => _window.HiddenByUser, () => _window.IsRecording);
+        tray.StopRecordingRequested += _window.StopRecording;
         tray.SettingsRequested += () => ShowSettings(logger);
+        _window.SettingsRequested += () => ShowSettings(logger);
         tray.ToggleRequested += _window.ToggleHidden;
-        tray.QuitRequested += _window.Close;
+        tray.QuitRequested += _window.Quit;
         tray.Placed += added => logger.LogInformation("tray icon added={Added}", added);
 
         _window.Closed += (_, _) =>
@@ -71,9 +73,8 @@ public partial class App : Application
         if (_settingsWindow is null)
         {
             _settingsWindow = new SettingsWindow(
-                _services!.GetRequiredService<SettingsStore>(), _window!.Displays,
-                _services!.GetRequiredService<INotificationSource>().Access, _window.ClearClipboard, _window.ClearShelf,
-                GpuReader.AdapterNames(), _window.FindPlaces, logger);
+                _services!.GetRequiredService<SettingsStore>(), _window!,
+                _services!.GetRequiredService<INotificationSource>().Access, GpuReader.AdapterNames(), logger);
             _settingsWindow.Closed += (_, _) =>
             {
                 _settingsWindow = null;

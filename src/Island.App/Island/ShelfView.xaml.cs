@@ -13,7 +13,11 @@ public sealed partial class ShelfView : UserControl
     private bool _live, _confirming;
     private int _version;
 
-    public ShelfView() => InitializeComponent();
+    public ShelfView()
+    {
+        InitializeComponent();
+        _ = new CardRowScroll(List, Back, More);
+    }
 
     /// <summary>The window owns the picker, so it opens it.</summary>
     public event Action? AddRequested;

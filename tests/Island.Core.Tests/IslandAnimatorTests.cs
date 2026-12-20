@@ -87,4 +87,19 @@ public class IslandAnimatorTests
         Run(1);
         Assert.True(_animator.IsSettled);
     }
+
+    [Theory]
+    [InlineData(60)]
+    [InlineData(144)]
+    public void Opening_finishes_in_250_to_350_ms(int refreshRate)
+    {
+        _animator.SetTarget(expanded: true, reducedMotion: false);
+        int frames = 0;
+        while (!_animator.IsSettled && frames < refreshRate)
+        {
+            _animator.Advance(1.0 / refreshRate);
+            frames++;
+        }
+        Assert.InRange(frames * 1000.0 / refreshRate, 250, 350);
+    }
 }

@@ -11,14 +11,14 @@ public class IslandLayoutTests
     public void Collapsed_and_expanded_shapes_have_the_specified_sizes()
     {
         Assert.Equal(new PillShape(200, 36, 8, 18, 18), IslandLayout.Shape(IslandMode.Pill, 0));
-        Assert.Equal(new PillShape(420, 160, 8, 32, 32), IslandLayout.Shape(IslandMode.Pill, 1));
+        Assert.Equal(new PillShape(460, 160, 8, 28, 28), IslandLayout.Shape(IslandMode.Pill, 1));
     }
 
     [Fact]
     public void Notch_hangs_from_the_top_edge_with_square_top_corners()
     {
         Assert.Equal(new PillShape(200, 36, 0, 0, 18), IslandLayout.Shape(IslandMode.Notch, 0));
-        Assert.Equal(new PillShape(420, 160, 0, 0, 32), IslandLayout.Shape(IslandMode.Notch, 1));
+        Assert.Equal(new PillShape(460, 160, 0, 0, 28), IslandLayout.Shape(IslandMode.Notch, 1));
     }
 
     [Fact]

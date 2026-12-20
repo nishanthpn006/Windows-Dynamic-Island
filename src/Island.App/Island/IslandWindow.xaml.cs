@@ -1,6 +1,7 @@
 using Island.Core.Weather;
 using System.Diagnostics;
 using Island.Core;
+using Island.Core.Links;
 using Island.Core.Media;
 using Island.Core.Notifications;
 using Island.Core.Animation;
@@ -30,17 +31,23 @@ public sealed partial class IslandWindow : Window
     private readonly IslandWindowInterop _window;
     private readonly IslandController _controller;
     private readonly IslandAnimator _animator = new();
-    private readonly GlobalHotkey _hotkey;
+    private GlobalHotkey? _hotkey;
+    private char _hotkeyLetter;
+    private readonly Pins _pins;
+    private readonly string _data;
     private readonly DisplayService _displays;
     private readonly DisplayPlacement _placement = new();
     private readonly FullscreenMonitor _fullscreen;
     private readonly MediaSessionService _media;
+    private readonly LyricsService _words;
     private readonly INotificationSource _source;
     private readonly NotificationQueue _notifications;
     private readonly Coordinator _coordinator;
     private readonly ClipboardFeature _clipboard;
     private readonly ShelfFeature _shelf;
+    private readonly SiteIcons _icons;
     private readonly AudioService _audio = new();
+    private readonly AudioService _microphone = new(microphone: true);
     private readonly WidgetsFeature _widgets;
     private bool _picking;
     private readonly HoldSet _holds = new();
@@ -51,7 +58,7 @@ public sealed partial class IslandWindow : Window
     private readonly DispatcherQueueTimer _pointerWatch;
     private double _lastFrame, _longestGap;
     private int _frames;
-    private bool _animating, _shown;
+    private bool _animating, _shown, _dragProbe;
     private readonly Spring _height = new(unit: 200); // pixels
 
     public IslandWindow(ILogger<IslandWindow> logger, SettingsStore store, INotificationSource source, DataDirectory data)
@@ -86,7 +93,7 @@ public sealed partial class IslandWindow : Window
         var mediaPeek = new DispatcherDelayScheduler(DispatcherQueue);
         _coordinator = new Coordinator(_controller, _notifications, mediaPeek, PointerInside);
         Body.Attach(_media, _notifications);
-        Body.QuitRequested += Close;
+        Body.QuitRequested += Quit;
         _clipboard = new ClipboardFeature(data.Path, logger, DispatcherQueue);
         Body.Clipboard.Attach(_clipboard);
         Body.Clipboard.TurnOnRequested += TurnOnClipboard;
@@ -95,31 +102,46 @@ public sealed partial class IslandWindow : Window
         _shelf = new ShelfFeature(data.Path, logger);
         Body.Shelf.Attach(_shelf);
         Body.Shelf.AddRequested += PickFiles;
-        Body.QuickControls.Attach(_audio, () => DisplayPlacement.Choose(_displays.Displays, _settings));
+        _data = data.Path;
+        var pins = _pins = new Pins(data.Path);
+        _icons = new SiteIcons(data.Path);
+        _words = new LyricsService(data.Path);
+        Body.Attach(_words);
+        Body.Websites.Attach(pins, _icons);
+        Body.Websites.TypingRequested += () =>
+        {
+            _window.TakeFocus();
+            Body.Websites.AddressBox.Focus(FocusState.Programmatic);
+        };
+        Body.Launcher.Attach(pins);
+        Body.Launcher.AddRequested += PickApp;
+        AttachCapture();
+        HoldWhileTyping(Body.Websites.AddressBox);
+        Body.Attach(_audio, _microphone, () => DisplayPlacement.Choose(_displays.Displays, _settings));
+        Body.SettingsRequested += () => SettingsRequested?.Invoke();
         _widgets = new WidgetsFeature(data.Path, logger, DispatcherQueue);
         Body.Attach(_widgets);
         _media.Changed += () =>
         {
             Body.Refresh(_settings); // first, so an opening island already holds the new content
             _coordinator.MediaChanged(_media.Current, _settings);
+            ShowClosed();
         };
         _notifications.Changed += () =>
         {
             Body.Refresh(_settings);
             _coordinator.NotificationsChanged(_settings);
+            ShowClosed();
         };
         source.Arrived += item =>
         {
-            if (_settings.NotificationsEnabled)
+            if (_settings.NotificationsEnabled && NotificationRules.Allows(item.AppName, _settings))
                 _notifications.Add(item);
         };
         source.Removed += _notifications.Remove;
         logger.LogInformation("package identity={Identity}", source is not UnavailableNotificationSource);
 
-        _hotkey = new GlobalHotkey(_window.Handle, 'I');
-        _hotkey.Pressed += OnHotkey;
-        if (!_hotkey.Registered)
-            _logger.LogWarning("Ctrl+Alt+I is in use by another program; keyboard toggle is off");
+        UseHotkey('I');
 
         // Render the content once, invisibly, so the first opening does not pay for it.
         Body.Warmup.Loaded += (_, _) =>
@@ -128,7 +150,12 @@ public sealed partial class IslandWindow : Window
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Body.Warmup.Opacity = _animator.ContentOpacity);
         };
 
-        // XAML can miss the exit when the pointer leaves quickly, so check while open. Stopped otherwise.
+        // A closed island is not there to be pointed at, so Windows reports the mouse itself.
+        _window.MouseMoved += OnMouseMoved;
+        if (!_window.WatchMouse())
+            _logger.LogWarning("Mouse input could not be watched; only Ctrl+Alt+I opens the island");
+
+        // A backstop for a pointer moved without mouse input, such as by another program. Stopped when closed.
         _pointerWatch = DispatcherQueue.CreateTimer();
         _pointerWatch.Interval = TimeSpan.FromMilliseconds(250);
         _pointerWatch.Tick += (_, _) => CheckPointer();
@@ -140,19 +167,25 @@ public sealed partial class IslandWindow : Window
         Closed += (_, _) =>
         {
             store.Changed -= changed;
-            _hotkey.Dispose();
+            _hotkey?.Dispose();
             _displays.Dispose();
             _fullscreen.Dispose();
+            _window.MouseMoved -= OnMouseMoved;
             _pointerWatch.Stop();
             scheduler.Cancel();
             Body.Stop();
             mediaPeek.Cancel();
             source.Dispose();
+            _recordingClock?.Stop();
+            _recorder?.Dispose();
+            _icons.Dispose();
             _clipboard.Dispose();
             _audio.Dispose();
+            _microphone.Dispose();
             _widgets.Dispose();
             _notifications.Clear();
             _media.Dispose();
+            _words.Dispose();
             CompositionTarget.Rendering -= OnFrame;
         };
 
@@ -172,8 +205,20 @@ public sealed partial class IslandWindow : Window
     private void ApplySettings(IslandSettings settings)
     {
         _settings = settings;
-        Pill.Background = new SolidColorBrush(IslandThemes.Background(settings.Theme));
+        var surface = IslandThemes.Surface(settings.Theme);
+        surface.Opacity = settings.OpacityPercent / 100.0;
+        Pill.Background = surface;
+        double size = settings.SizePercent / 100.0;
+        Pill.RenderTransformOrigin = new(0.5, 0);
+        Pill.RenderTransform = new ScaleTransform { ScaleX = size, ScaleY = size };
+        UseHotkey(settings.HotkeyLetter[0]);
+        _pins.SiteLimit = settings.MaxPinnedSites;
+        Body.Websites.Reload();
+        foreach (var excluded in _notifications.Recent.Where(r => !NotificationRules.Allows(r.Item.AppName, settings)).ToList())
+            _notifications.Remove(excluded.Item.Id);
+        RefreshBody();
         Apply();
+        _controller.LeaveDelay = TimeSpan.FromMilliseconds(Math.Clamp(settings.LeaveDelayMilliseconds, 0, 2000));
         _notifications.Duration = TimeSpan.FromSeconds(settings.NotificationSeconds);
         if (!settings.NotificationsEnabled)
             _notifications.Clear();
@@ -185,6 +230,7 @@ public sealed partial class IslandWindow : Window
         Body.QuickControls.Show(settings);
         Body.Clipboard.SetEnabled(settings.ClipboardEnabled);
         RefreshBody();
+        ShowClosed();
         if (_shown)
         {
             Position();
@@ -201,7 +247,22 @@ public sealed partial class IslandWindow : Window
 
     public void ClearShelf() => _shelf.Shelf.Clear();
 
+    public event Action? SettingsRequested;
+
     public Task<IReadOnlyList<Place>?> FindPlaces(string city) => _widgets.FindPlaces(city);
+
+    /// <summary>The keyboard way in: Ctrl+Alt and the chosen letter.</summary>
+    private void UseHotkey(char letter)
+    {
+        if (letter == _hotkeyLetter)
+            return;
+        _hotkey?.Dispose();
+        _hotkeyLetter = letter;
+        _hotkey = new GlobalHotkey(_window.Handle, letter);
+        _hotkey.Pressed += OnHotkey;
+        if (!_hotkey.Registered)
+            _logger.LogWarning("Ctrl+Alt+{Key} is in use by another program; keyboard toggle is off", letter);
+    }
 
     private void TurnOnClipboard()
     {
@@ -262,6 +323,7 @@ public sealed partial class IslandWindow : Window
         else
         {
             _controller.Send(IslandInput.Restore);
+            UpdateRegion();
             _window.Show();
         }
         Body.SetState(_controller.Expanded, _suppressed, ReducedMotion);
@@ -278,6 +340,13 @@ public sealed partial class IslandWindow : Window
     }
 
     private bool ReducedMotion => _settings.ReduceMotion || !MotionPreference.AnimationsEnabled;
+
+    /// <summary>A closed island appears or vanishes as what it has to indicate comes and goes.</summary>
+    private void ShowClosed()
+    {
+        Apply();
+        UpdateRegion();
+    }
 
     private void RefreshBody()
     {
@@ -296,25 +365,20 @@ public sealed partial class IslandWindow : Window
         _logger.LogInformation("positioned {Bounds}", _window.Bounds);
     }
 
-    /// <summary>Full size while open or moving, so nothing is clipped mid-transition.</summary>
-    private PixelRect CurrentRegion() => IslandLayout.Region(
-        IslandLayout.Shape(_settings.Mode, _controller.Expanded || _animating ? 1 : 0, _animating ? Math.Max(_height.Value, _height.Target) : Body.ExpandedHeight),
-        _window.Bounds, _window.Scale);
+    /// <summary>Whether anything may be seen of a closed island.</summary>
+    private bool ClosedButShown => Body.HasIndicator;
+
+    /// <summary>Full size while open or moving, so nothing is clipped mid-transition. Else nothing at all.</summary>
+    private PixelRect CurrentRegion() =>
+        _controller.Expanded || _animating ? Region(1, _animating ? Math.Max(_height.Value, _height.Target) : Body.ExpandedHeight)
+        : ClosedButShown || _dragProbe ? Region(0, Body.ExpandedHeight)
+        : default;
+
+    private PixelRect Region(double progress, double height) => IslandLayout.Region(
+        IslandLayout.Shape(_settings.Mode, progress, height, _settings.CornerRadius), _window.Bounds, _window.Scale,
+        _settings.SizePercent / 100.0);
 
     private void UpdateRegion() => _window.SetInteractiveRegion(CurrentRegion());
-
-    // XAML reports a pointer long gone when new content appears where it last saw one, so ask Windows.
-    private void OnPointerOver(object sender, PointerRoutedEventArgs e)
-    {
-        if (PointerInside())
-            _controller.Send(IslandInput.PointerEntered);
-    }
-
-    private void OnPointerExited(object sender, PointerRoutedEventArgs e)
-    {
-        if (!Body.IsSeeking)
-            _controller.Send(IslandInput.PointerExited);
-    }
 
     private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
@@ -341,7 +405,7 @@ public sealed partial class IslandWindow : Window
         Body.DefaultFocus.Focus(FocusState.Keyboard);
     }
 
-    /// <summary>Only an open, unpinned island needs watching. Pinned and collapsed ones never poll.</summary>
+    /// <summary>Only a hovered or open, unpinned island needs watching. Pinned and collapsed ones never poll.</summary>
     private void OnStateChanged(IslandState state)
     {
         _logger.LogInformation("state={State}", state);
@@ -365,13 +429,36 @@ public sealed partial class IslandWindow : Window
             _controller.ReportPointer(PointerInside());
     }
 
+    private void OnMouseMoved()
+    {
+        if (_suppressed || !_shown || (!_settings.HoverToOpen && !_controller.Expanded))
+            return;
+
+        // A button held elsewhere is someone dragging a window or selecting text across the top of the
+        // screen. Opening would cover Windows' own snap layouts, so only make room for a file to be dropped.
+        bool dragging = !_controller.Expanded && IslandWindowInterop.MouseButtonDown;
+        bool probe = dragging && PointerInside();
+        if (probe != _dragProbe)
+        {
+            _dragProbe = probe;
+            Apply();
+            UpdateRegion();
+        }
+        if (!dragging)
+            CheckPointer();
+    }
+
+    /// <summary>Over the open island, or over the place at the top of the screen where a closed one waits.</summary>
     private bool PointerInside()
     {
         if (IslandWindowInterop.CursorPosition is not var (x, y))
             return false;
 
-        var region = CurrentRegion().Offset(_window.Bounds.X, _window.Bounds.Y);
-        return region.Contains(x, y);
+        // Not the drawn region: that is empty while closed, and still large while closing.
+        var area = _controller.Expanded ? Region(1, _animating ? Math.Max(_height.Value, _height.Target) : Body.ExpandedHeight)
+            : IslandLayout.HoverArea(_settings.Mode, _window.Bounds, _window.Scale, _settings.HoverPercent,
+                _settings.SizePercent / 100.0);
+        return area.Offset(_window.Bounds.X, _window.Bounds.Y).Contains(x, y);
     }
 
     private void OnExpandedChanged(bool expanded)
@@ -452,8 +539,9 @@ public sealed partial class IslandWindow : Window
         if (_frames++ > 0)
             _longestGap = Math.Max(_longestGap, delta);
 
-        _animator.Advance(delta);
-        _height.Advance(delta);
+        double step = delta * _settings.AnimationSpeedPercent / 100.0;
+        _animator.Advance(step);
+        _height.Advance(step);
         Apply();
 
         if (!_animator.IsSettled || !_height.IsSettled)
@@ -468,11 +556,14 @@ public sealed partial class IslandWindow : Window
 
     private void Apply()
     {
-        var shape = IslandLayout.Shape(_settings.Mode, _animator.Progress, _height.Value);
+        var shape = IslandLayout.Shape(_settings.Mode, _animator.Progress, _height.Value, _settings.CornerRadius);
         Pill.Width = shape.Width;
         Pill.Height = shape.Height;
         Pill.Margin = new Thickness(0, shape.TopGap, 0, 0);
         Pill.CornerRadius = new CornerRadius(shape.TopRadius, shape.TopRadius, shape.BottomRadius, shape.BottomRadius);
+        Pill.BorderThickness = new Thickness(1, shape.TopGap > 0 ? 1 : 0, 1, 1); // a notch has no edge against the screen
+        // Solid as soon as it starts to open; fades as the last of it closes; unseen under a file drag.
+        Pill.Opacity = _controller.Expanded || ClosedButShown ? 1 : Math.Clamp(_animator.Progress * 4, 0, 1);
         Body.ApplyProgress(_animator.Progress, _animator.ContentOpacity);
     }
 }

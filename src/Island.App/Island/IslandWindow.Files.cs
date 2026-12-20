@@ -34,6 +34,33 @@ public sealed partial class IslandWindow
         }
     }
 
+    /// <summary>A program for a launch slot.</summary>
+    private async void PickApp()
+    {
+        if (_picking)
+            return;
+        _picking = true;
+        _window.TakeFocus();
+        Hold(HoldReason.Picking);
+        try
+        {
+            var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(AppWindow.Id);
+            picker.FileTypeFilter.Add(".exe");
+            picker.FileTypeFilter.Add(".lnk");
+            if (await picker.PickSingleFileAsync() is { } chosen)
+                Body.Launcher.Add(chosen.Path);
+        }
+        catch (Exception e)
+        {
+            _logger.LogError("The file picker failed: {Error}", e.GetType().Name);
+        }
+        finally
+        {
+            _picking = false;
+            Release(HoldReason.Picking);
+        }
+    }
+
     private void OnDragEnter(object sender, DragEventArgs e)
     {
         if (!Offers(e))
