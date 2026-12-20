@@ -96,6 +96,8 @@ public sealed class GpuReader : IDisposable
         }
     }
 
+    public static IReadOnlyList<string> AdapterNames() => [.. Adapters().Select(a => a.Item2)];
+
     private static List<(long, string, ulong)> Adapters()
     {
         var adapters = new List<(long, string, ulong)>();

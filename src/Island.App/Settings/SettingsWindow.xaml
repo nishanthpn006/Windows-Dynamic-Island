@@ -2,6 +2,7 @@
     x:Class="Island.App.Settings.SettingsWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Island.App.Settings"
     Title="Island settings">
     <Window.SystemBackdrop>
         <MicaBackdrop />
@@ -45,6 +46,7 @@
             <ToggleSwitch x:Name="ShowBrightness" Header="Show brightness" Toggled="OnChanged" />
             <TextBlock Text="Shortcuts to show" />
             <StackPanel x:Name="ShortcutChoices" />
+            <local:WidgetSettingsPanel x:Name="Widgets" />
             <Button x:Name="Restore" Content="Restore defaults" Click="OnRestoreDefaults" />
             <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap"
                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"

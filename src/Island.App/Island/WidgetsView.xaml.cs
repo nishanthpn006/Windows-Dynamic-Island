@@ -90,7 +90,9 @@ public sealed partial class WidgetsView : UserControl
                     connection is null ? "Not connected"
                         : speed is null ? "Measuring…"
                         : $"↓ {Format.Speed(speed.Down, settings.SpeedUnit)}  ↑ {Format.Speed(speed.Up, settings.SpeedUnit)}",
-                    connection is null ? "" : item.Expanded ? $"Connected · {connection.Name} · {connection.Kind}" : connection.Name);
+                    connection is null ? "" : item.Expanded
+                        ? $"Connected · {connection.Name}" + (connection.Name == connection.Kind ? "" : $" · {connection.Kind}")
+                        : connection.Name);
                 return network;
             case WidgetKind.Clock:
                 var clock = Card(item.Kind);

@@ -1,3 +1,4 @@
+using Island.Core.Weather;
 using System.Diagnostics;
 using Island.Core;
 using Island.Core.Media;
@@ -199,6 +200,8 @@ public sealed partial class IslandWindow : Window
     public void ClearClipboard() => _clipboard.Clear();
 
     public void ClearShelf() => _shelf.Shelf.Clear();
+
+    public Task<IReadOnlyList<Place>?> FindPlaces(string city) => _widgets.FindPlaces(city);
 
     private void TurnOnClipboard()
     {
