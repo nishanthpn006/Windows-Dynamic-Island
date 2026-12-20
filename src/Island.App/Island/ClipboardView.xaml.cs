@@ -11,13 +11,14 @@ public sealed partial class ClipboardView : UserControl
 {
     private readonly Dictionary<Guid, BitmapImage> _pictures = [];
     private ClipboardFeature? _feature;
-    private ClipboardKind? _filter;
+    private string _filter = "All";
     private bool _live, _enabled, _confirming;
 
     public ClipboardView()
     {
         InitializeComponent();
         All.IsChecked = true;
+        _ = new CardRowScroll(List, Back, More);
     }
 
     public event Action? TurnOnRequested;
@@ -58,7 +59,17 @@ public sealed partial class ClipboardView : UserControl
             return;
 
         var history = _feature.History;
-        var found = history.Find(Search.Text, _filter);
+        var found = history.Find(Search.Text, _filter switch
+        {
+            "Images" => ClipboardKind.Image,
+            "All" => null,
+            _ => ClipboardKind.Text,
+        }).Where(e => _filter switch
+        {
+            "Links" => ClipboardRules.IsLink(e.Text),
+            "Text" => !ClipboardRules.IsLink(e.Text),
+            _ => true,
+        }).ToList();
         foreach (var gone in _pictures.Keys.Except(history.Entries.Select(e => e.Id)).ToList())
             _pictures.Remove(gone);
         List.ItemsSource = found.Select(e => new ClipboardRow(e, Picture(e))).ToList();
@@ -87,9 +98,9 @@ public sealed partial class ClipboardView : UserControl
     private void OnFilter(object sender, RoutedEventArgs e)
     {
         var chosen = (ToggleButton)sender;
-        foreach (var button in new[] { All, Texts, Images })
+        foreach (var button in new[] { All, Texts, Links, Images })
             button.IsChecked = button == chosen;
-        _filter = Enum.TryParse((string)chosen.Tag, out ClipboardKind kind) ? kind : null;
+        _filter = (string)chosen.Tag;
         Show();
     }
 

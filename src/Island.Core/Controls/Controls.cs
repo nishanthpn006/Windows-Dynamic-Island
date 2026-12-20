@@ -1,5 +1,21 @@
 namespace Island.Core.Controls;
 
+/// <summary>The three power modes Windows offers in Settings.</summary>
+public enum PowerMode { Saver, Balanced, Performance }
+
+public static class PowerModes
+{
+    private static readonly Guid Efficiency = new("961cc777-2547-4f9d-8174-7d86181b8a7a");
+    private static readonly Guid Performance = new("ded574b5-45a0-4f42-8737-46345c09c238");
+
+    /// <summary>From the mode chosen in Settings; the battery saver overrides it while it is on.</summary>
+    public static PowerMode? From(Guid chosen, bool saverOn) =>
+        saverOn || chosen == Efficiency ? PowerMode.Saver
+        : chosen == Performance ? PowerMode.Performance
+        : chosen == Guid.Empty ? PowerMode.Balanced
+        : null;
+}
+
 /// <summary>Volume and mute of the default output.</summary>
 public sealed record AudioState(int Volume, bool Muted);
 

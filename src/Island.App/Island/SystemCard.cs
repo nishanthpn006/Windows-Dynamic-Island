@@ -16,7 +16,7 @@ internal sealed class SystemCard
     public static readonly Color Graphics = Color.FromArgb(0xFF, 0xB4, 0x8C, 0xFF);
     public static readonly Color Ram = Color.FromArgb(0xFF, 0xFF, 0x9F, 0x6B);
 
-    private readonly StackPanel _lines = new() { Spacing = 1 };
+    private readonly StackPanel _lines = new() { Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
     private readonly Dictionary<string, Line> _byKey = [];
 
     public SystemCard() => Root = WidgetCard.Tile(_lines);
@@ -52,7 +52,7 @@ internal sealed class SystemCard
         private readonly TextBlock _detail = new() { FontSize = 9.5, Opacity = 0.55, TextTrimming = TextTrimming.CharacterEllipsis };
         private readonly Microsoft.UI.Xaml.Shapes.Polyline _line = new() { StrokeThickness = 1.3 };
         private readonly Canvas _graph = new() { Height = GraphHeight, VerticalAlignment = VerticalAlignment.Center };
-        private readonly Grid _row = new() { MinHeight = 15, ColumnSpacing = 6 };
+        private readonly Grid _row = new() { Height = 15, ColumnSpacing = 6 };
 
         public Line()
         {

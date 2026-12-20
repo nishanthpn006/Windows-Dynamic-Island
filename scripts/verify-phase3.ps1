@@ -329,9 +329,9 @@ try {
     Check 'Ctrl+Tab moves to Notifications' (Has 'NoNotifications')
     Snap 'tabs-notifications'
     Key 0x09 -ctrl
-    Check 'and on to Clipboard' (Has 'Search')
-    Key 0x09 -ctrl
     Check 'and on to Files' (Has 'AddFiles')
+    Key 0x09 -ctrl
+    Check 'and on to Clipboard' (Has 'Search')
     Key 0x27
     Check 'right arrow reaches Widgets' (Has 'Scroller')
     Key 0x27

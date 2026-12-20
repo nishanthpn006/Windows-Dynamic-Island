@@ -26,6 +26,7 @@ public sealed partial class IslandContentView : UserControl
     private AudioService? _audio;
     private NotificationQueue? _notifications;
     private IslandContent _content;
+    private readonly ImageBytes _backdrop;
     private readonly TabSelection _tabs = new();
     private bool _expanded, _hidden, _reduced, _busy;
     private IslandSettings _settings = new();
@@ -35,6 +36,9 @@ public sealed partial class IslandContentView : UserControl
         InitializeComponent();
         Card.DismissRequested += () => _notifications?.Dismiss();
         HomeTab.IsChecked = true;
+        _backdrop = new ImageBytes(BackdropArt, 6);
+        Recent.DismissRequested += id => _notifications?.Remove(id);
+        Recent.ClearRequested += () => _notifications?.Clear();
     }
 
     public event Action? QuitRequested;
@@ -46,8 +50,7 @@ public sealed partial class IslandContentView : UserControl
 
     /// <summary>An island that opened by itself shows only what it opened for, at the old size.</summary>
     public double ExpandedHeight => _tabs.Peeking ? IslandLayout.ExpandedHeight
-        : _tabs.Shown is IslandTab.Clipboard or IslandTab.Files ? IslandLayout.TallHeight
-        : IslandLayout.HomeHeight;
+        : IslandLayout.TabHeight(_tabs.Shown);
 
     /// <summary>The element that gets the keyboard when the island is opened with it.</summary>
     public Control DefaultFocus => ShowsCard ? Card.DefaultFocus
@@ -121,12 +124,15 @@ public sealed partial class IslandContentView : UserControl
     {
         _settings = settings;
         Media.AllowVolume(settings.ShowVolume);
+        double top = settings.Mode == IslandMode.Notch ? 0 : IslandLayout.ExpandedRadius;
+        Backdrop.CornerRadius = new CornerRadius(top, top, IslandLayout.ExpandedRadius, IslandLayout.ExpandedRadius);
         var media = _media?.Current;
         var notification = _notifications?.Current;
         var content = Presentation.Choose(notification, media, settings);
         bool swapped = content != _content;
         _content = content;
 
+        _backdrop.Show(media?.Artwork);
         if (content == IslandContent.Media)
             Media.Show(media!);
         else if (content == IslandContent.Notification)
@@ -140,6 +146,7 @@ public sealed partial class IslandContentView : UserControl
     {
         (_expanded, _hidden, _reduced) = (expanded, hidden, reducedMotion);
         Details.IsHitTestVisible = expanded;
+        CardRowScroll.Still = reducedMotion || _settings.ReduceMotion;
         UpdateActivity();
     }
 
@@ -172,7 +179,10 @@ public sealed partial class IslandContentView : UserControl
         Controls.Visibility = Visible(!card && tab == IslandTab.Controls);
         Widgets.Visibility = Visible(!card && tab == IslandTab.Widgets);
         Card.Visibility = Visible(card);
-        NoNotificationsPanel.Visibility = Visible(!card && tab == IslandTab.Notifications);
+        Recent.Visibility = Visible(!card && tab == IslandTab.Notifications);
+        if (tab == IslandTab.Notifications && _notifications is { } queue)
+            Recent.Show(queue.Recent, _settings.NotificationPreviews);
+        Backdrop.Visibility = Media.Visibility;
         Tabs.Visibility = Visible(!_tabs.Peeking);
         HomeTab.IsChecked = home;
         ClipboardTab.IsChecked = tab == IslandTab.Clipboard;
@@ -216,7 +226,7 @@ public sealed partial class IslandContentView : UserControl
         Arrange(swapped: true);
     }
 
-    private bool ShowsCard => _content == IslandContent.Notification && !_busy;
+    private bool ShowsCard => _content == IslandContent.Notification && !_busy && _tabs.Shown != IslandTab.Notifications;
 
     /// <summary>While the user is typing, dragging or picking files, a card waits instead of covering that.</summary>
     public void SetBusy(bool busy)

@@ -92,12 +92,17 @@ XAML can report the pointer at a position it left long ago when new content
 appears there, so hover is checked against the real cursor.
 
 ## Tabs
-The open island has a dock of icons: Home (music), Notifications, Clipboard, Files,
-Widgets and Controls, then a button that opens Settings. Styles shared by the
-sections are in `Themes/IslandStyles.xaml`. Tooltips and lists stay inside the
-window region, so nothing opens in a popup that would be cut off.
+The open island has a row of icons: Home (music), Notifications, File shelf,
+Clipboard, Widgets and Controls, then a button that opens Settings. Colours and
+styles shared by the sections are in `Themes/IslandStyles.xaml`. Tooltips and
+lists stay inside the window region, so nothing opens in a popup that would be
+cut off. Do not put an `OpacityTransition` in a control template there: it crashed
+WinUI with an access violation a few seconds after launch.
 `TabSelection` (Core) remembers the user's tab; an island that opened by itself
-shows Home. A notification card covers whichever tab is showing, and waits while
+shows Home. The
+Notifications section lists up to 20 notifications of this session from
+`NotificationQueue.Recent`, held in memory only. An arriving card covers
+whichever other tab is showing, and waits while
 the user is typing, dragging or picking files. Those also `Hold` the state
 machine, so the island does not close under them. Views follow their data only
 while they can be seen.

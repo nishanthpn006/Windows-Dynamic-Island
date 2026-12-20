@@ -128,7 +128,7 @@ try {
     $texts = @(Texts); Snap 'widgets-configured'
     $all = $texts -join '|'
     "      seen: $all"
-    Check 'chosen order' ($all -match 'Weather.*\|Time\|.*\|NET\|')
+    Check 'chosen order' ($all -match 'Weather.*\|\d{1,2}:\d\d[^|]*\|.*NET\|')
     Check 'disabled and monitored widgets are gone' (-not ($all -match '\|(CPU|RAM|Battery)\||GeForce|Radeon'))
     Check '12-hour time with seconds' ([bool]($texts -match '^\d{1,2}:\d{2}:\d{2} (AM|PM|am|pm)$'))
     Check 'speeds in MB/s' ($all -match 'MB/s')

@@ -11,7 +11,7 @@ internal static class IslandThemes
     public static Brush Surface(IslandTheme theme) => theme switch
     {
         IslandTheme.Graphite => Shade(Color.FromArgb(0xFC, 0x2A, 0x2A, 0x2F), Color.FromArgb(0xFC, 0x19, 0x19, 0x1C)),
-        _ => Shade(Color.FromArgb(0xFC, 0x17, 0x17, 0x1A), Color.FromArgb(0xFC, 0x06, 0x06, 0x08)),
+        _ => Shade(Color.FromArgb(0xFF, 0x08, 0x08, 0x08), Color.FromArgb(0xFF, 0x05, 0x05, 0x05)),
     };
 
     private static LinearGradientBrush Shade(Color top, Color bottom)

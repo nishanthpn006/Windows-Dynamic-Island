@@ -5,6 +5,18 @@ namespace Island.Core.Clipboard;
 /// <summary>Decides whether a copy may be remembered, and as what.</summary>
 public static class ClipboardRules
 {
+    /// <summary>A lone web address, which the list shows as a link.</summary>
+    public static bool IsLink(string? text)
+    {
+        var trimmed = text.AsSpan().Trim();
+        if (trimmed.IsEmpty || trimmed.Length > 2048 || trimmed.IndexOfAny(" \t\r\n") >= 0)
+            return false;
+        if (trimmed.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
+            return trimmed.Length > 4;
+        return Uri.TryCreate(trimmed.ToString(), UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    }
+
     public const int MaxTextLength = 100_000;
     public const int MaxImageBytes = 32 * 1024 * 1024;
 

@@ -88,6 +88,8 @@ $settings = @{ Mode = $Mode; Theme = $Theme; ReduceMotion = [bool]$ReduceMotion;
 if ($MonitorId) { $settings.MonitorId = $MonitorId }
 $settings | ConvertTo-Json | Set-Content (Join-Path $data 'settings.json') -Encoding utf8
 $fill = if ($Theme -eq 'Graphite') { '28,28,30' } else { '0,0,0' }
+# The black theme shades from #080808 to #050505, so a near match is asked for.
+function Test-Fill($rgb) { $want = $fill -split ','; $i = 0; -not ($rgb -split ',' | Where-Object { [math]::Abs([int]$_ - [int]$want[$i++]) -gt 9 }) }
 $gap = if ($Mode -eq 'Notch') { 0 } else { 8 }
 "--- mode=$Mode theme=$Theme reduceMotion=$ReduceMotion"
 $appArgs = @('--data-dir', "`"$data`"")
@@ -128,11 +130,11 @@ try {
     $mid = [int]($bmp.Width / 2)
     function Get-Rgb($x, $y) { $c = $bmp.GetPixel($x, $y); "$($c.R),$($c.G),$($c.B)" }
     Assert-That 'settings were loaded' ((Get-Log) -match "settings mode=$Mode theme=$Theme")
-    Assert-That 'pill has the theme colour' ((Get-Rgb $mid (Px 26)) -eq $fill) "($(Get-Rgb $mid (Px 26)))"
+    Assert-That 'pill has the theme colour' (Test-Fill (Get-Rgb $mid (Px 26))) "($(Get-Rgb $mid (Px 26)))"
     if ($Mode -eq 'Notch') {
-        $seam = @(-90, -45, 0, 45, 90 | Where-Object { (Get-Rgb ($mid + (Px $_)) 0) -ne $fill })
+        $seam = @(-90, -45, 0, 45, 90 | Where-Object { -not (Test-Fill (Get-Rgb ($mid + (Px $_)) 0)) })
         Assert-That 'notch touches the top edge with no seam' ($seam.Count -eq 0)
-        Assert-That 'top corner is square' ((Get-Rgb ($mid - (Px 99)) (Px 1)) -eq $fill)
+        Assert-That 'top corner is square' (Test-Fill (Get-Rgb ($mid - (Px 96)) (Px 1)))
     } else {
         Assert-That 'gap above pill is transparent' ((Get-Rgb $mid (Px 3)) -eq '255,0,255')
         Assert-That 'top corner is rounded' ((Get-Rgb ($mid - (Px 99)) (Px 9)) -eq '255,0,255')
@@ -285,7 +287,7 @@ try {
     Assert-That 'taskbar work area unchanged' ((Get-WorkArea) -eq $workArea) "($workArea)"
 
     Move-Pointer $cx (Px 26); Wait-Pumping 900
-    Move-Pointer $cx (Px (131 + $gap)); Wait-Pumping 200
+    Move-Pointer $cx (Px (147 + $gap)); Wait-Pumping 200
     [U]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [U]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
     # Keep pumping: closing can wait on this script's own test window.
     $sw = [Diagnostics.Stopwatch]::StartNew()

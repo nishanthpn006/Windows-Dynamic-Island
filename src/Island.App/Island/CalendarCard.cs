@@ -1,56 +1,59 @@
 using System.Globalization;
 using Island.Core.Widgets;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
 namespace Island.App.Island;
 
-/// <summary>Today in large figures, over the week it falls in.</summary>
+/// <summary>Time and date in one card: large figures, the weekday beside them, and the date or the week below.</summary>
 internal sealed class CalendarCard
 {
-    private readonly TextBlock _day = new() { FontSize = 26, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-    private readonly TextBlock _weekday = Small(11, 1);
-    private readonly TextBlock _month = Small(11, 0.65);
-    private readonly TextBlock _number = Small(10, 0.55);
+    private readonly TextBlock _figures = new() { FontSize = 34, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+    private readonly TextBlock _weekday = new()
+    {
+        FontSize = 11.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 0, 0),
+    };
+    private readonly TextBlock _date = new() { FontSize = 11.5, Opacity = 0.7 };
     private readonly Grid _week = new();
     private DateTime _shown;
 
     public CalendarCard()
     {
-        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        names.Children.Add(_weekday);
-        names.Children.Add(_month);
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        head.Children.Add(_day);
-        head.Children.Add(names);
-        _number.HorizontalAlignment = HorizontalAlignment.Right;
-        _number.VerticalAlignment = VerticalAlignment.Top;
         var top = new Grid();
-        top.Children.Add(head);
-        top.Children.Add(_number);
+        top.Children.Add(_figures);
+        top.Children.Add(_weekday);
         for (int i = 0; i < 7; i++)
             _week.ColumnDefinitions.Add(new ColumnDefinition());
 
-        var stack = new StackPanel { Spacing = 4 };
+        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         stack.Children.Add(top);
+        stack.Children.Add(_date);
         stack.Children.Add(_week);
         Root = WidgetCard.Tile(stack);
     }
 
     public Border Root { get; }
 
-    public void Show(DateTime now)
+    /// <param name="time">The clock, or null to lead with the day of the month.</param>
+    /// <param name="date">Whether the date is wanted below; <paramref name="week"/> shows the whole week there.</param>
+    public void Show(DateTime now, string? time, bool date, bool week)
     {
+        var culture = CultureInfo.CurrentCulture;
+        _figures.Text = time ?? now.Day.ToString(culture);
+        _figures.FontSize = time is { Length: > 5 } ? 27 : 34;
+        _weekday.Text = now.ToString("ddd", culture).ToUpper(culture);
+        _date.Visibility = date && !week ? Visibility.Visible : Visibility.Collapsed;
+        _week.Visibility = week ? Visibility.Visible : Visibility.Collapsed;
+        string full = now.ToString("D", culture);
+        AutomationProperties.SetName(Root, time is null ? $"Date: {full}" : $"Time: {time}. {(date ? full : _weekday.Text)}");
         if (now.Date == _shown)
             return;
         _shown = now.Date;
-        var culture = CultureInfo.CurrentCulture;
-        _day.Text = now.Day.ToString(culture);
-        _weekday.Text = now.ToString("ddd", culture).ToUpper(culture);
-        _month.Text = now.ToString("MMM", culture).ToUpper(culture);
-        _number.Text = $"Week {CalendarStrip.Number(now, culture)}";
-        ToolTipService.SetToolTip(Root, now.ToString("D", culture));
+        _date.Text = $"{now.ToString("d MMMM", culture)} · Week {CalendarStrip.Number(now, culture)}";
+        ToolTipService.SetToolTip(Root, full);
 
         _week.Children.Clear();
         int column = 0;
@@ -66,8 +69,6 @@ internal sealed class CalendarCard
             _week.Children.Add(box);
         }
     }
-
-    private static TextBlock Small(double size, double opacity) => new() { FontSize = size, Opacity = opacity };
 
     private static TextBlock Centered(string text, double size, double opacity) =>
         new() { Text = text, FontSize = size, Opacity = opacity, HorizontalAlignment = HorizontalAlignment.Center };

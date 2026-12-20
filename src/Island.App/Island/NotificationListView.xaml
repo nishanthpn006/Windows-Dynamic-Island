@@ -1,0 +1,60 @@
+<UserControl
+    x:Class="Island.App.Island.NotificationListView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Island.App.Island">
+    <Grid Padding="14,6,14,8" RowSpacing="4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ListView x:Name="List" ItemContainerStyle="{StaticResource CardRow}" SelectionMode="None"
+                  AutomationProperties.Name="Recent notifications">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="local:NotificationRow">
+                    <Grid ColumnSpacing="12" Padding="0,8" AutomationProperties.Name="{x:Bind Name}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="36" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="36" Height="36" CornerRadius="10" Background="{x:Bind Tint}">
+                            <Grid>
+                                <FontIcon Glyph="&#xEA8F;" FontSize="16" />
+                                <Image Source="{x:Bind Icon}" Stretch="Uniform" />
+                            </Grid>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind Title}" FontSize="13" FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{x:Bind Body}" FontSize="11.5" Foreground="{StaticResource IslandMutedTextBrush}"
+                                       TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                            <TextBlock Text="{x:Bind When}" FontSize="10.5" HorizontalAlignment="Right"
+                                       Foreground="{StaticResource IslandMutedTextBrush}" />
+                            <Button Style="{StaticResource IconButton}" Width="22" Height="22" CornerRadius="11"
+                                    HorizontalAlignment="Right" Tag="{x:Bind Id}" Click="OnDismiss"
+                                    AutomationProperties.Name="Remove notification">
+                                <FontIcon Glyph="&#xE711;" FontSize="9" Opacity="0.6" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <StackPanel x:Name="Empty" Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <FontIcon Glyph="&#xEA8F;" FontSize="26" Opacity="0.35" />
+            <TextBlock x:Name="NoNotifications" Text="No notifications waiting." FontSize="13"
+                       Foreground="{StaticResource IslandMutedTextBrush}" />
+        </StackPanel>
+
+        <StackPanel x:Name="Footer" Grid.Row="1" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+            <TextBlock x:Name="CountText" FontSize="11" VerticalAlignment="Center"
+                       Foreground="{StaticResource IslandMutedTextBrush}" />
+            <Button x:Name="ClearNotifications" Content="Clear all" Style="{StaticResource ChipButton}" Click="OnClear" />
+        </StackPanel>
+    </Grid>
+</UserControl>

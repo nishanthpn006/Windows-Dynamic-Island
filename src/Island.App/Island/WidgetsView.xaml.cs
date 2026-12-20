@@ -49,6 +49,9 @@ public sealed partial class WidgetsView : UserControl
         int systemAt = -1;
         bool wide = false;
         var now = DateTime.Now;
+        var clock = items.FirstOrDefault(i => i.Kind == WidgetKind.Clock);
+        var date = items.FirstOrDefault(i => i.Kind == WidgetKind.Date);
+        bool timeShown = false;
         foreach (var item in items)
         {
             // The machine's readings share one tile, where the first of them sits.
@@ -63,10 +66,15 @@ public sealed partial class WidgetsView : UserControl
                 // "Large" on the GPU only adds its detail line; on the others it also widens the tile.
                 wide |= item.Expanded && item.Kind != WidgetKind.Gpu;
             }
-            else if (item.Kind == WidgetKind.Date)
+            else if (item.Kind is WidgetKind.Date or WidgetKind.Clock)
             {
-                _calendar.Show(now);
-                shown.Add((_calendar.Root, item.Expanded));
+                if (timeShown)
+                    continue;
+                timeShown = true;
+                _calendar.Show(now,
+                    clock is null ? null : ClockText.Time(now, feature.Settings.ClockFormat, feature.Settings.Seconds),
+                    date is not null, date is { Expanded: true });
+                shown.Add((_calendar.Root, date is { Expanded: true } || clock is { Expanded: true }));
             }
             else
                 shown.Add((Fill(item, feature, now).Root, item.Expanded));
@@ -128,11 +136,6 @@ public sealed partial class WidgetsView : UserControl
                     battery is null ? "" : BatteryRules.Describe(battery), battery?.Percent,
                     warning: BatteryRules.IsLow(battery));
                 return power;
-            case WidgetKind.Clock:
-                var clock = Card(item.Kind);
-                clock.Show("Time", ClockText.Time(now, feature.Settings.ClockFormat, feature.Settings.Seconds),
-                    ClockText.Weekday(now));
-                return clock;
             default:
                 return FillWeather(feature);
         }

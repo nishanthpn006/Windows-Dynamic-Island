@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices.WindowsRuntime;
 using Island.Core.Controls;
 using Island.Core.Media;
 using Island.Platform.Windows.Controls;
@@ -8,10 +7,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Windows.Graphics.Imaging;
-using Windows.Storage.Streams;
-using Color = global::Windows.UI.Color;
 
 namespace Island.App.Island;
 
@@ -26,7 +21,6 @@ public sealed partial class MediaView : UserControl
     private TimeSpan? _seekTarget;
     private AudioService? _audio;
     private bool _turning;
-    private byte[]? _tinted;
 
     public MediaView()
     {
@@ -74,18 +68,17 @@ public sealed partial class MediaView : UserControl
         ToolTipService.SetToolTip(TitleText, TitleText.Text);
         StatusText.Text = $"{media.State} · {media.SourceName}";
         _artwork.Show(media.Artwork);
-        ShowTint(media.Artwork);
 
         bool playing = media.State == PlaybackState.Playing;
-        PlayPauseIcon.Glyph = playing ? "\uE769" : "\uE768";
+        PlayPauseIcon.Glyph = playing ? "\uF8AE" : "\uF5B0";
         AutomationProperties.SetName(PlayPause, playing ? "Pause" : "Play");
         PlayPause.IsEnabled = media.Can(playing ? MediaControls.Pause : MediaControls.Play);
         Next.IsEnabled = media.Can(MediaControls.Next);
         Previous.IsEnabled = media.Can(MediaControls.Previous);
 
-        Timeline.Visibility = media.Duration > TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
+        var timeline = media.Duration > TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
+        Seek.Visibility = ElapsedText.Visibility = DurationText.Visibility = timeline;
         Seek.IsEnabled = media.Can(MediaControls.Seek);
-        DurationText.Text = MediaRules.Time(media.Duration);
         _writing = true;
         Seek.Maximum = Math.Max(1, media.Duration.TotalSeconds);
         _writing = false;
@@ -119,37 +112,6 @@ public sealed partial class MediaView : UserControl
             _audio?.SetVolume(Percent.From(e.NewValue));
     }
 
-    /// <summary>The average color of the artwork, fading out across the panel.</summary>
-    private async void ShowTint(byte[]? bytes)
-    {
-        if (ReferenceEquals(bytes, _tinted))
-            return;
-        _tinted = bytes;
-        Tint.Background = null;
-        if (bytes is null)
-            return;
-        try
-        {
-            using var stream = new InMemoryRandomAccessStream();
-            await stream.WriteAsync(bytes.AsBuffer());
-            stream.Seek(0);
-            var decoder = await BitmapDecoder.CreateAsync(stream);
-            var one = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
-                new BitmapTransform { ScaledWidth = 1, ScaledHeight = 1, InterpolationMode = BitmapInterpolationMode.Fant },
-                ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
-            var p = one.DetachPixelData();
-            if (!ReferenceEquals(bytes, _tinted))
-                return;
-            var brush = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(1, 1) };
-            brush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(0x70, p[2], p[1], p[0]), Offset = 0 });
-            brush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(0x14, p[2], p[1], p[0]), Offset = 1 });
-            Tint.Background = brush;
-        }
-        catch (Exception) // not a picture: no tint
-        {
-        }
-    }
-
     private void UpdateClock()
     {
         if (_live && _media?.State == PlaybackState.Playing && _media.Duration > TimeSpan.Zero)
@@ -164,9 +126,16 @@ public sealed partial class MediaView : UserControl
             return;
         var position = _media.PositionNow(DateTimeOffset.UtcNow);
         ElapsedText.Text = MediaRules.Time(position);
+        ShowRemaining(position);
         _writing = true;
         Seek.Value = position.TotalSeconds;
         _writing = false;
+    }
+
+    private void ShowRemaining(TimeSpan position)
+    {
+        var left = (_media?.Duration ?? TimeSpan.Zero) - position;
+        DurationText.Text = "-" + MediaRules.Time(left > TimeSpan.Zero ? left : TimeSpan.Zero);
     }
 
     private void OnSeekChanged(object sender, RangeBaseValueChangedEventArgs e)
@@ -175,6 +144,7 @@ public sealed partial class MediaView : UserControl
             return;
         var target = TimeSpan.FromSeconds(e.NewValue);
         ElapsedText.Text = MediaRules.Time(target);
+        ShowRemaining(target);
         if (!IsSeeking) // the keyboard moves in steps, with no release to wait for
             SeekTo(target);
     }

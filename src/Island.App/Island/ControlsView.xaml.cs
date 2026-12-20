@@ -4,6 +4,7 @@ using Island.Core.Controls;
 using Island.Core.Display;
 using Island.Core.Settings;
 using Island.Platform.Windows.Controls;
+using Island.Platform.Windows.Widgets;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -14,8 +15,8 @@ using Microsoft.UI.Xaml.Media;
 namespace Island.App.Island;
 
 /// <summary>
-/// Volume and brightness are changed here. The buttons below only open parts of Windows, and are
-/// labelled so: none of them shows an on or off state.
+/// Volume and brightness are changed here. The cards beside them open parts of Windows; only Wi-Fi,
+/// Bluetooth, mute, battery and the power mode show a state, because only those can be read.
 /// </summary>
 public sealed partial class ControlsView : UserControl
 {
@@ -25,10 +26,13 @@ public sealed partial class ControlsView : UserControl
     private Func<DisplayInfo?> _display = () => null;
     private bool _live, _writing;
     private readonly Button _mute;
-    private readonly FontIcon _muteIcon = new() { Glyph = "\uE767", FontSize = 15 };
+    private readonly FontIcon _muteIcon = new() { Glyph = "\uE767", FontSize = 13 };
     private readonly TextBlock _muteState = State();
     private readonly Dictionary<string, (Button Tile, TextBlock State)> _tiles = [];
     private IslandSettings _settings = new();
+    private readonly Button[] _modes = new Button[3];
+    private readonly Button _batteryTile;
+    private readonly TextBlock _batteryTitle = new(), _batteryState = State();
 
     public ControlsView()
     {
@@ -37,6 +41,11 @@ public sealed partial class ControlsView : UserControl
         _mute.Click += OnMute;
         AutomationProperties.SetAutomationId(_mute, "Mute");
         _brightnessSender = new(SendBrightness);
+        _batteryTile = Tile(new FontIcon { Glyph = "\uE83F", FontSize = 13 }, "Battery", _batteryState, _batteryTitle);
+        _batteryTile.Click += (_, _) => Open("ms-settings:powersleep", "power settings");
+        AutomationProperties.SetName(_batteryTile, "Open battery settings");
+        AddModes();
+        PaintLevels();
 
         // Sliders handle these themselves, so ask to hear them anyway.
         foreach (var slider in new[] { Volume, Brightness })
@@ -72,9 +81,14 @@ public sealed partial class ControlsView : UserControl
         var shortcuts = Shortcuts.Visible(settings.HiddenShortcuts);
         _tiles.Clear();
         ShortcutPanel.Children.Clear();
+        // Wi-Fi to Do not disturb, then mute and battery, then the rest.
+        string[] first = ["wifi", "bluetooth", "nightlight", "dnd"];
+        foreach (var shortcut in shortcuts.Where(x => first.Contains(x.Id)))
+            ShortcutPanel.Children.Add(ButtonFor(shortcut));
         if (settings.ShowVolume)
             ShortcutPanel.Children.Add(_mute);
-        foreach (var shortcut in shortcuts)
+        ShortcutPanel.Children.Add(_batteryTile);
+        foreach (var shortcut in shortcuts.Where(x => !first.Contains(x.Id)))
             ShortcutPanel.Children.Add(ButtonFor(shortcut));
         if (_live)
             ReadRadios();
@@ -93,6 +107,8 @@ public sealed partial class ControlsView : UserControl
         {
             ReadBrightness();
             ReadRadios();
+            ReadBattery();
+            MarkMode(PowerModeReader.Read());
         }
     }
 
@@ -101,31 +117,108 @@ public sealed partial class ControlsView : UserControl
         var state = State();
         // Only Wi-Fi and Bluetooth can be read; the rest just open the part of Windows that has the switch.
         state.Text = shortcut.Id is "wifi" or "bluetooth" ? "…" : "Open ↗";
-        var button = Tile(new FontIcon { Glyph = shortcut.Glyph, FontSize = 15 }, shortcut.Label, state);
+        var button = Tile(shortcut.Glyph, shortcut.Label, state);
         AutomationProperties.SetName(button, "Open " + shortcut.Label);
-        button.Click += (_, _) => Open(shortcut);
+        button.Click += (_, _) => Open(shortcut.Target, shortcut.Label);
         _tiles[shortcut.Id] = (button, state);
         return button;
     }
 
-    private static TextBlock State() => new() { FontSize = 9.5, Opacity = 0.6 };
+    private static TextBlock State() => new() { FontSize = 11, Opacity = 0.75 };
 
-    private static Button Tile(FontIcon icon, string label, TextBlock state)
+    private static Button Tile(string glyph, string label, TextBlock state) =>
+        Tile(new FontIcon { Glyph = glyph, FontSize = 13 }, label, state);
+
+    private static Button Tile(FontIcon icon, string label, TextBlock state, TextBlock? title = null)
     {
-        icon.HorizontalAlignment = HorizontalAlignment.Left;
+        title ??= new TextBlock();
+        title.Text = label;
+        title.FontSize = 12;
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
         var content = new StackPanel();
-        content.Children.Add(icon);
-        content.Children.Add(new TextBlock
+        content.Children.Add(new Border
         {
-            Text = label, FontSize = 10.5, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+            Child = icon, Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Margin = new Thickness(0, 0, 0, 3),
+            HorizontalAlignment = HorizontalAlignment.Left, Background = Token("IslandChipIconBrush"),
         });
+        content.Children.Add(title);
         content.Children.Add(state);
         return new Button
         {
-            Content = content, Width = 88, Height = 52, Padding = new Thickness(8, 1, 6, 1), MinWidth = 0,
-            HorizontalContentAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(12),
-            Background = (Brush)Application.Current.Resources["IslandTileBrush"], BorderThickness = new Thickness(0),
+            Content = content, Width = 92, Height = 75, Padding = new Thickness(9, 3, 6, 3), MinWidth = 0,
+            HorizontalContentAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(14),
+            Background = Token("IslandTileBrush"), BorderThickness = new Thickness(0),
         };
+    }
+
+    private static Brush Token(string key) => (Brush)Application.Current.Resources[key];
+
+    /// <summary>A card that is on is tinted, and so is the circle behind its icon.</summary>
+    private static void Light(Button tile, bool on)
+    {
+        tile.Background = Token(on ? "IslandOnBrush" : "IslandTileBrush");
+        if (tile.Content is StackPanel { Children: [Border circle, ..] })
+            circle.Background = Token(on ? "IslandAccentBrush" : "IslandChipIconBrush");
+    }
+
+    private void AddModes()
+    {
+        string[] labels = ["Battery saver", "Balanced", "Performance"];
+        for (int i = 0; i < labels.Length; i++)
+        {
+            var mode = new Button
+            {
+                Content = labels[i], FontSize = 12, Padding = new Thickness(0), MinWidth = 0, MinHeight = 0,
+                HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
+                CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(0),
+            };
+            // A highlight only: choosing the mode happens in Windows Settings.
+            ToolTipService.SetToolTip(mode, "Change the power mode in Windows Settings");
+            mode.Click += (_, _) => Open("ms-settings:powersleep", "power settings");
+            Grid.SetColumn(mode, i);
+            PowerRow.Children.Add(_modes[i] = mode);
+        }
+        MarkMode(null);
+    }
+
+    private void MarkMode(PowerMode? current)
+    {
+        for (int i = 0; i < _modes.Length; i++)
+        {
+            bool on = current == (PowerMode)i;
+            var (back, ink) = on ? (Token("IslandBarBrush"), Token("IslandInkBrush"))
+                : (new SolidColorBrush(Microsoft.UI.Colors.Transparent), Token("IslandMutedTextBrush"));
+            _modes[i].Background = back;
+            _modes[i].Foreground = ink;
+            // The button's own hover and press colors would hide the highlight.
+            _modes[i].Resources["ButtonBackgroundPointerOver"] = on ? back : Token("IslandTileHoverBrush");
+            _modes[i].Resources["ButtonForegroundPointerOver"] = on ? ink : new SolidColorBrush(Microsoft.UI.Colors.White);
+            AutomationProperties.SetName(_modes[i], $"Power mode {_modes[i].Content}{(on ? ", current" : "")}. Opens Windows Settings");
+        }
+    }
+
+    private void ReadBattery()
+    {
+        var battery = BatteryReader.Read();
+        bool present = battery is { Present: true };
+        _batteryTile.Visibility = present ? Visibility.Visible : Visibility.Collapsed;
+        if (!present)
+            return;
+        _batteryTitle.Text = battery!.Percent is { } percent ? $"{percent}%" : "Battery";
+        _batteryState.Text = battery.Charging ? "Charging" : battery.OnExternalPower ? "Plugged in" : "On battery";
+        if (_batteryTile.Content is StackPanel { Children: [Border { Child: FontIcon icon }, ..] })
+            icon.Foreground = Token(global::Island.Core.Widgets.Battery.IsLow(battery) ? "IslandBarBrush" : "IslandGoodBrush");
+    }
+
+    /// <summary>Text and icons turn to ink once the light bar is under them.</summary>
+    private void PaintLevels()
+    {
+        Paint(BrightnessText, Brightness.Value >= 87);
+        Paint(VolumeText, Volume.Value >= 87);
+        BrightnessIcon.Foreground = Token(Brightness.Value >= 18 ? "IslandInkBrush" : "IslandBarBrush");
+        VolumeIcon.Foreground = Token(Volume.Value >= 18 ? "IslandInkBrush" : "IslandBarBrush");
+
+        static void Paint(TextBlock text, bool covered) => text.Foreground = Token(covered ? "IslandInkBrush" : "IslandBarBrush");
     }
 
     private async void ReadRadios()
@@ -141,20 +234,20 @@ public sealed partial class ControlsView : UserControl
             if (!_tiles.TryGetValue(id, out var tile))
                 return;
             tile.State.Text = on is null ? "Open ↗" : on.Value ? "On" : "Off";
-            tile.Tile.Background = (Brush)Application.Current.Resources[on == true ? "IslandOnBrush" : "IslandTileBrush"];
+            Light(tile.Tile, on == true);
             AutomationProperties.SetHelpText(tile.Tile, on is null ? "" : tile.State.Text);
         }
     }
 
-    private void Open(Shortcut shortcut)
+    private void Open(string target, string label)
     {
         try
         {
-            Process.Start(new ProcessStartInfo(shortcut.Target) { UseShellExecute = true })?.Dispose();
+            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
         }
         catch (Exception e) when (e is Win32Exception or FileNotFoundException)
         {
-            Say($"Windows could not open {shortcut.Label}.");
+            Say($"Windows could not open {label}.");
         }
     }
 
@@ -168,9 +261,10 @@ public sealed partial class ControlsView : UserControl
         _writing = false;
         VolumeText.Text = state is null ? "" : $"{state.Volume}%";
         bool muted = state?.Muted ?? false;
-        _muteIcon.Glyph = muted ? "\uE74F" : "\uE767";
+        _muteIcon.Glyph = VolumeIcon.Glyph = muted ? "\uE74F" : "\uE767";
+        PaintLevels();
         _muteState.Text = state is null ? "No device" : muted ? "Muted" : "Sound on";
-        _mute.Background = (Brush)Application.Current.Resources[muted ? "IslandOnBrush" : "IslandTileBrush"];
+        Light(_mute, muted);
         AutomationProperties.SetName(_mute, state is null ? "No output device" : muted ? "Unmute" : "Mute");
     }
 
@@ -178,6 +272,7 @@ public sealed partial class ControlsView : UserControl
 
     private void OnVolumeChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
+        PaintLevels();
         if (!_writing)
             _audio?.SetVolume(Percent.From(e.NewValue));
     }
@@ -194,11 +289,13 @@ public sealed partial class ControlsView : UserControl
         Brightness.Value = percent ?? 0;
         _writing = false;
         BrightnessText.Text = percent is null ? "" : $"{percent}%";
+        PaintLevels();
         Say(percent is null ? "Brightness cannot be changed from here on this display." : null);
     }
 
     private async void OnBrightnessChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
+        PaintLevels();
         if (_writing)
             return;
         int percent = Percent.From(e.NewValue);

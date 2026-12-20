@@ -12,6 +12,15 @@ public sealed class ShelfRow(string path, ShelfFileInfo? info, string? type, Bit
     public string Glyph => info is null || Available ? "\uE8A5" : "\uE7BA";
     public string FileName => System.IO.Path.GetFileName(path);
     public string FullPath => path;
+    public string Type
+    {
+        get
+        {
+            string extension = System.IO.Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
+            return info is not null && !Available ? "Unavailable" : type ?? (extension.Length > 0 ? extension + " file" : "File");
+        }
+    }
+    public string Meta => info is null ? "Checking…" : Available ? Size(info.Size) : Detail;
     public double Fade => info is null || Available ? 1 : 0.6;
 
     public string Detail

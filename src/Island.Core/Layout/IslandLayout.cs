@@ -7,10 +7,10 @@ public sealed record PillShape(double Width, double Height, double TopGap, doubl
 
 public static class IslandLayout
 {
-    public const double CollapsedWidth = 200, CollapsedHeight = 36, ExpandedWidth = 420, ExpandedHeight = 160;
+    public const double CollapsedWidth = 200, CollapsedHeight = 36, ExpandedWidth = 460, ExpandedHeight = 160;
     public const double CollapsedRadius = 18, ExpandedRadius = 28;
-    /// <summary>The icon dock, the height of most sections with it, and of the sections that hold lists.</summary>
-    public const double TabRowHeight = 36, HomeHeight = 232, TallHeight = 336;
+    /// <summary>The icon row, and the height of each section including it.</summary>
+    public const double TabRowHeight = 32, MediaHeight = 196, HomeHeight = 244, TallHeight = 248;
     public const double TopGap = 8;
 
     /// <summary>Margin kept around the pill for antialiasing and spring overshoot.</summary>
@@ -18,6 +18,13 @@ public static class IslandLayout
 
     /// <summary>The window never resizes; only the pill inside it does.</summary>
     public const double WindowWidth = ExpandedWidth + 40, WindowHeight = TopGap + TallHeight + 32;
+
+    public static double TabHeight(IslandTab tab) => tab switch
+    {
+        IslandTab.Home => MediaHeight,
+        IslandTab.Notifications => TallHeight,
+        _ => HomeHeight,
+    };
 
     public static PillShape Shape(IslandMode mode, double progress, double expandedHeight = ExpandedHeight)
     {
