@@ -333,11 +333,13 @@ try {
     Check 'and on to Controls' (Has 'Volume')
     Snap 'tabs-controls'
     Key 0x27
-    Check 'right arrow reaches Notifications' (Has 'NoNotifications')
+    Check 'right arrow reaches Widgets' (Has 'Scroller')
+    Key 0x27
+    Check 'and on to Notifications' (Has 'NoNotifications')
     Snap 'tabs-notifications'
     Key 0x27
     Check 'and wraps to Home' (Has 'QuitButton')
-    Key 0x25; Key 0x25
+    Key 0x25; Key 0x25; Key 0x25
     Check 'left arrow goes back' (Has 'Volume')
     Key 0x1B
     Check 'Escape closes' ((Last 'expanded=') -match 'False')

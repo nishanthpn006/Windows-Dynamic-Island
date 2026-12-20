@@ -1,3 +1,4 @@
+using Island.Core.Weather;
 using Island.Core.Controls;
 using Island.Core.Display;
 using Island.Core.Notifications;
@@ -18,7 +19,8 @@ public sealed partial class SettingsWindow : Window
     private bool _loading;
 
     public SettingsWindow(SettingsStore store, IReadOnlyList<DisplayInfo> displays, NotificationAccess access,
-        Action clearClipboard, Action clearShelf, ILogger logger)
+        Action clearClipboard, Action clearShelf, IReadOnlyList<string> adapters,
+        Func<string, Task<IReadOnlyList<Place>?>> findPlaces, ILogger logger)
     {
         _store = store;
         _clearClipboard = clearClipboard;
@@ -27,6 +29,8 @@ public sealed partial class SettingsWindow : Window
         Closed += (_, _) => store.Changed -= OnSaved;
         _logger = logger;
         InitializeComponent();
+        Widgets.Attach(adapters, findPlaces);
+        Widgets.Changed += Save;
         NotificationStatus.Text = access switch
         {
             NotificationAccess.Available => "Notifications can be received.",
@@ -90,6 +94,7 @@ public sealed partial class SettingsWindow : Window
         ShelfThumbnails.IsOn = settings.ShelfThumbnails;
         ShowVolume.IsOn = settings.ShowVolume;
         ShowBrightness.IsOn = settings.ShowBrightness;
+        Widgets.Show(settings.Widgets);
         ShortcutChoices.Children.Clear();
         foreach (var shortcut in Shortcuts.All)
         {
@@ -173,7 +178,8 @@ public sealed partial class SettingsWindow : Window
                 ShowVolume: ShowVolume.IsOn,
                 ShowBrightness: ShowBrightness.IsOn,
                 HiddenShortcuts: [.. ShortcutChoices.Children.OfType<CheckBox>()
-                    .Where(b => b.IsChecked != true).Select(b => (string)b.Tag)]));
+                    .Where(b => b.IsChecked != true).Select(b => (string)b.Tag)])
+            { Widgets = Widgets.Value });
             Error.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

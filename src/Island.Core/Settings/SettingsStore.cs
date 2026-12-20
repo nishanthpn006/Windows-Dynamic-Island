@@ -77,5 +77,6 @@ public sealed class SettingsStore(string directory)
         VerticalOffset = Math.Clamp(settings.VerticalOffset, 0, 200),
         NotificationSeconds = Math.Clamp(settings.NotificationSeconds, 2, 30),
         ClipboardLimit = Math.Clamp(settings.ClipboardLimit, 10, 200),
+        Widgets = (settings.Widgets ?? new()).Clamp(),
     };
 }

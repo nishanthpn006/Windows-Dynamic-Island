@@ -1,3 +1,4 @@
+using Island.Platform.Windows.Widgets;
 using Island.App.Island;
 using Island.App.Settings;
 using Island.Core.Diagnostics;
@@ -71,7 +72,8 @@ public partial class App : Application
         {
             _settingsWindow = new SettingsWindow(
                 _services!.GetRequiredService<SettingsStore>(), _window!.Displays,
-                _services!.GetRequiredService<INotificationSource>().Access, _window.ClearClipboard, _window.ClearShelf, logger);
+                _services!.GetRequiredService<INotificationSource>().Access, _window.ClearClipboard, _window.ClearShelf,
+                GpuReader.AdapterNames(), _window.FindPlaces, logger);
             _settingsWindow.Closed += (_, _) =>
             {
                 _settingsWindow = null;

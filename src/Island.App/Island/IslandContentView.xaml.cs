@@ -1,3 +1,5 @@
+using Island.Core.Widgets;
+using BatteryRules = Island.Core.Widgets.Battery;
 using Island.Core;
 using Island.Core.Layout;
 using Island.Core.Media;
@@ -18,6 +20,7 @@ namespace Island.App.Island;
 public sealed partial class IslandContentView : UserControl
 {
     private IMediaSessionService? _media;
+    private WidgetsFeature? _widgets;
     private NotificationQueue? _notifications;
     private IslandContent _content;
     private readonly TabSelection _tabs = new();
@@ -47,6 +50,7 @@ public sealed partial class IslandContentView : UserControl
         : _tabs.Shown == IslandTab.Clipboard ? Clips.DefaultFocus
         : _tabs.Shown == IslandTab.Files ? Files.DefaultFocus
         : _tabs.Shown == IslandTab.Controls ? Controls.DefaultFocus
+        : _tabs.Shown == IslandTab.Widgets ? Widgets.DefaultFocus
         : _content == IslandContent.Media ? Media.DefaultFocus
         : QuitButton;
 
@@ -75,12 +79,30 @@ public sealed partial class IslandContentView : UserControl
         Compact.SetBouncing(false);
         Media.SetLive(false);
         Controls.SetLive(false);
+        Widgets.SetLive(false);
     }
 
     public void Attach(IMediaSessionService media, NotificationQueue notifications)
     {
         (_media, _notifications) = (media, notifications);
         Media.Attach(media);
+    }
+
+    internal void Attach(WidgetsFeature widgets)
+    {
+        _widgets = widgets;
+        Widgets.Attach(widgets);
+        widgets.Updated += ShowPill;
+    }
+
+    private void ShowPill()
+    {
+        bool idle = _content == IslandContent.Idle;
+        var battery = _widgets?.Battery;
+        Compact.ShowIdle(
+            idle && _settings.Widgets.ClockInPill
+                ? ClockText.Time(DateTime.Now, _settings.Widgets.ClockFormat, seconds: false) : null,
+            idle && _settings.Widgets.BatteryWarning && BatteryRules.IsLow(battery) ? Format.Percent(battery!.Percent) : null);
     }
 
     public void Refresh(IslandSettings settings)
@@ -97,6 +119,7 @@ public sealed partial class IslandContentView : UserControl
         else if (content == IslandContent.Notification)
             Card.Show(notification!, settings.NotificationPreviews);
         Compact.Show(content, media, notification);
+        ShowPill();
         Arrange(swapped);
     }
 
@@ -134,6 +157,7 @@ public sealed partial class IslandContentView : UserControl
         Clips.Visibility = Visible(!card && tab == IslandTab.Clipboard);
         Files.Visibility = Visible(!card && tab == IslandTab.Files);
         Controls.Visibility = Visible(!card && tab == IslandTab.Controls);
+        Widgets.Visibility = Visible(!card && tab == IslandTab.Widgets);
         Card.Visibility = Visible(card);
         NoNotifications.Visibility = Visible(!card && tab == IslandTab.Notifications);
         Tabs.Visibility = Visible(!_tabs.Peeking);
@@ -141,6 +165,7 @@ public sealed partial class IslandContentView : UserControl
         ClipboardTab.IsChecked = tab == IslandTab.Clipboard;
         FilesTab.IsChecked = tab == IslandTab.Files;
         ControlsTab.IsChecked = tab == IslandTab.Controls;
+        WidgetsTab.IsChecked = tab == IslandTab.Widgets;
         NotificationsTab.IsChecked = tab == IslandTab.Notifications;
 
         if (swapped && _expanded && !_reduced)
@@ -161,10 +186,12 @@ public sealed partial class IslandContentView : UserControl
     {
         bool playing = _content == IslandContent.Media && _media?.Current?.State == PlaybackState.Playing;
         Compact.SetBouncing(playing && !_expanded && !_hidden && !_reduced && !_settings.ReduceMotion);
+        _widgets?.SetPillClock(_content == IslandContent.Idle && !_expanded && !_hidden && _settings.Widgets.ClockInPill);
         Media.SetLive(Media.Visibility == Visibility.Visible && _expanded && !_hidden);
         Clips.SetLive(Clips.Visibility == Visibility.Visible && _expanded && !_hidden);
         Files.SetLive(Files.Visibility == Visibility.Visible && _expanded && !_hidden);
         Controls.SetLive(Controls.Visibility == Visibility.Visible && _expanded && !_hidden);
+        Widgets.SetLive(Widgets.Visibility == Visibility.Visible && _expanded && !_hidden);
     }
 
     private void OnTab(object sender, RoutedEventArgs e)

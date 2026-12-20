@@ -35,6 +35,14 @@ public sealed partial class CompactView : UserControl
         Label.Text = content == IslandContent.Notification ? notification?.AppName ?? "" : "";
     }
 
+    /// <summary>What an otherwise empty pill shows. Null hides each part.</summary>
+    public void ShowIdle(string? time, string? lowBattery)
+    {
+        Clock.Text = time ?? "";
+        LowBattery.Visibility = lowBattery is null ? Visibility.Collapsed : Visibility.Visible;
+        LowBatteryText.Text = lowBattery ?? "";
+    }
+
     public void SetBouncing(bool bouncing)
     {
         if (bouncing == _bounce.IsRunning)

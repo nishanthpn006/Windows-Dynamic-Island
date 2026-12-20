@@ -1,3 +1,4 @@
+using Island.Core.Weather;
 using System.Diagnostics;
 using Island.Core;
 using Island.Core.Media;
@@ -40,6 +41,7 @@ public sealed partial class IslandWindow : Window
     private readonly ClipboardFeature _clipboard;
     private readonly ShelfFeature _shelf;
     private readonly AudioService _audio = new();
+    private readonly WidgetsFeature _widgets;
     private bool _picking;
     private readonly HoldSet _holds = new();
     private readonly SettingsStore _store;
@@ -94,6 +96,8 @@ public sealed partial class IslandWindow : Window
         Body.Shelf.Attach(_shelf);
         Body.Shelf.AddRequested += PickFiles;
         Body.QuickControls.Attach(_audio, () => DisplayPlacement.Choose(_displays.Displays, _settings));
+        _widgets = new WidgetsFeature(data.Path, logger, DispatcherQueue);
+        Body.Attach(_widgets);
         _media.Changed += () =>
         {
             Body.Refresh(_settings); // first, so an opening island already holds the new content
@@ -146,6 +150,7 @@ public sealed partial class IslandWindow : Window
             source.Dispose();
             _clipboard.Dispose();
             _audio.Dispose();
+            _widgets.Dispose();
             _notifications.Clear();
             _media.Dispose();
             CompositionTarget.Rendering -= OnFrame;
@@ -174,6 +179,7 @@ public sealed partial class IslandWindow : Window
             _notifications.Clear();
         _media.SetEnabled(settings.MediaEnabled);
         _source.SetEnabled(settings.NotificationsEnabled);
+        _widgets.Apply(settings.Widgets);
         _clipboard.Apply(settings);
         _shelf.Apply(settings);
         Body.QuickControls.Show(settings);
@@ -194,6 +200,8 @@ public sealed partial class IslandWindow : Window
     public void ClearClipboard() => _clipboard.Clear();
 
     public void ClearShelf() => _shelf.Shelf.Clear();
+
+    public Task<IReadOnlyList<Place>?> FindPlaces(string city) => _widgets.FindPlaces(city);
 
     private void TurnOnClipboard()
     {

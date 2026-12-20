@@ -25,6 +25,13 @@ as a small black pill and expands when you point at it.
   turn it on
 - A file shelf: drop or pick files, open them later; originals are never touched
 - Volume, mute and brightness, and buttons that open parts of Windows Settings
+- Widgets: CPU, memory, each graphics card, battery, network speed, time and
+  date, arranged and sized as you like; the time and a low-battery warning on
+  the closed island
+- A weather widget, off until you turn it on. It is the only part that goes
+  online: it sends your chosen city's coordinates to
+  [Open-Meteo](https://open-meteo.com/) (weather data by Open-Meteo.com, CC BY 4.0),
+  whose free service is for non-commercial use
 - Tabs, also reachable with Ctrl+Tab and the arrow keys
 
 Clipboard history is best effort about secrets: copies that apps mark as private,
@@ -33,7 +40,8 @@ recognised. See [Architecture](docs/ARCHITECTURE.md#clipboard).
 
 Measured on one machine (1920x1080, 125% scaling, 144 Hz): about 440 ms per
 transition, typically 137-147 fps, no measurable idle CPU, and 52-59 MB private
-working set. Details and limits are in the [roadmap](docs/ROADMAP.md).
+working set (67 MB with the Widgets tab open). Details and limits are in the
+[roadmap](docs/ROADMAP.md).
 
 **Not yet verified:** multiple monitors, real scaling or resolution changes,
 real sleep/resume, fullscreen apps and Explorer restarts.

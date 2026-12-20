@@ -13,6 +13,12 @@
         </Border>
         <TextBlock x:Name="Label" FontSize="12" Margin="32,0,0,0" VerticalAlignment="Center"
                    TextTrimming="CharacterEllipsis" />
+        <TextBlock x:Name="Clock" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <StackPanel x:Name="LowBattery" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right"
+                    VerticalAlignment="Center" Visibility="Collapsed">
+            <FontIcon Glyph="&#xE851;" FontSize="13" Foreground="OrangeRed" />
+            <TextBlock x:Name="LowBatteryText" FontSize="11" Foreground="OrangeRed" />
+        </StackPanel>
         <StackPanel x:Name="Bars" Orientation="Horizontal" Spacing="3" HorizontalAlignment="Right"
                     VerticalAlignment="Center" Height="14">
             <Rectangle Width="3" Fill="White" RadiusX="1.5" RadiusY="1.5" RenderTransformOrigin="0.5,0.5">
