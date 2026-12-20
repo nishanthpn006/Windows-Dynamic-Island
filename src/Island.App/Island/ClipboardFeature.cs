@@ -16,7 +16,7 @@ internal sealed class ClipboardFeature : IDisposable
     private Task _writing;
     private IslandSettings _settings = new();
     private readonly DispatcherQueue _queue;
-    private bool _loaded, _disposed;
+    private bool _loaded, _disposed, _cleared;
 
     public ClipboardFeature(string data, ILogger logger, DispatcherQueue queue)
     {
@@ -33,7 +33,7 @@ internal sealed class ClipboardFeature : IDisposable
             {
                 saved = _store.Load();
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception e) // whatever it is, copying must still be followed
             {
                 logger.LogError("Clipboard history could not be read: {Error}", e.GetType().Name);
             }
@@ -41,7 +41,8 @@ internal sealed class ClipboardFeature : IDisposable
             {
                 if (_disposed)
                     return;
-                History.Load(saved);
+                if (!_cleared) // cleared while still being read
+                    History.Load(saved);
                 History.Changed += Save;
                 _loaded = true;
                 Apply(_settings);
@@ -73,6 +74,7 @@ internal sealed class ClipboardFeature : IDisposable
     /// <summary>Forgets everything, on screen and on disk.</summary>
     public void Clear()
     {
+        _cleared = true;
         History.Clear();
         Write(_store.Erase);
     }

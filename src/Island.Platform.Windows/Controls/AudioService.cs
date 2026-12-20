@@ -201,7 +201,7 @@ public sealed class AudioService : IDisposable
         void RegisterControlChangeNotify(IAudioEndpointVolumeCallback callback);
         void UnregisterControlChangeNotify(IAudioEndpointVolumeCallback callback);
         void GetChannelCount(out int count);
-        void SetMasterVolumeLevel(float decibels, Guid context);
+        void SetMasterVolumeLevel(float decibels, in Guid context);
         void SetMasterVolumeLevelScalar(float level, in Guid context);
         void GetMasterVolumeLevel(out float decibels);
         void GetMasterVolumeLevelScalar(out float level);

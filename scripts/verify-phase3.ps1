@@ -202,6 +202,22 @@ try {
     Check 'three files added, the folder ignored' ((Rows).Count -eq 3) (Names)
     Snap 'shelf-list'
 
+    # a drag cancelled over the island must not leave it held open
+    [M]::SetCursorPos(200, 800) | Out-Null; Wait 1200
+    Remove-Item "$result*" -ErrorAction SilentlyContinue
+    $source = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', "`"$dragSource`"", '-Files', "`"$list`"", '-Result', "`"$result`""
+    Wait 3500
+    [M]::SetCursorPos(250, 620) | Out-Null; Wait 300
+    [M]::mouse_event(2,0,0,0,[IntPtr]::Zero); Wait 400
+    foreach ($i in 1..20) { [M]::SetCursorPos([int](250 + (960 - 250) * $i / 20), [int](620 + (28 - 620) * $i / 20)) | Out-Null; [M]::mouse_event(1,1,0,0,[IntPtr]::Zero); Wait 40 }
+    foreach ($i in 1..8) { [M]::mouse_event(1,$(if ($i % 2) { 3 } else { -3 }),0,0,[IntPtr]::Zero); Wait 100 }
+    [M]::keybd_event(0x1B,0,0,[IntPtr]::Zero); [M]::keybd_event(0x1B,0,2,[IntPtr]::Zero); Wait 500
+    [M]::mouse_event(4,0,0,0,[IntPtr]::Zero); Wait 500
+    Check 'the drag was cancelled' ((Test-Path $result) -and (Get-Content $result) -eq 'None')
+    [M]::SetCursorPos(200, 800) | Out-Null; Wait 1500
+    Check 'and the island closes afterwards' ((Get-Log | Select-String 'expanded=' | Select-Object -Last 1) -match 'False')
+    Open-Island; Click-Id 'FilesTab'; Wait 800
+
     Click-Id 'AddFiles'; Wait 2500
     [Windows.Forms.SendKeys]::SendWait("$work\picked.zip{ENTER}"); Wait 2000
     Check 'file picker adds a file' ((Rows).Count -eq 4) (Names)

@@ -41,6 +41,7 @@ public sealed partial class IslandWindow : Window
     private readonly ShelfFeature _shelf;
     private readonly AudioService _audio = new();
     private bool _picking;
+    private readonly HoldSet _holds = new();
     private readonly SettingsStore _store;
     private bool _suppressed, _hiddenByUser;
     private readonly Stopwatch _clock = new();
@@ -214,12 +215,12 @@ public sealed partial class IslandWindow : Window
             _window.TakeFocus();
             box.Focus(FocusState.Pointer);
         }), true);
-        box.GotFocus += (_, _) => Hold();
-        box.LostFocus += (_, _) => Release();
+        box.GotFocus += (_, _) => Hold(HoldReason.Typing);
+        box.LostFocus += (_, _) => Release(HoldReason.Typing);
         Activated += (_, e) =>
         {
             if (e.WindowActivationState == WindowActivationState.Deactivated && !_picking)
-                Release();
+                Release(HoldReason.Typing);
         };
     }
 
@@ -338,7 +339,10 @@ public sealed partial class IslandWindow : Window
         _logger.LogInformation("state={State}", state);
         Body.SetPeeking(state == IslandState.Peeking);
         if (state is IslandState.Collapsed or IslandState.Hidden)
+        {
+            _holds.Clear();
             Body.SetBusy(false);
+        }
         // A card stays while the pointer is on the island.
         _notifications.Hold(state is IslandState.Expanded);
         if (state is IslandState.Expanded or IslandState.ClosePending)
@@ -407,14 +411,17 @@ public sealed partial class IslandWindow : Window
         UpdateRegion();
     }
 
-    private void Hold()
+    private void Hold(HoldReason reason)
     {
+        _holds.Add(reason);
         _controller.Send(IslandInput.Hold);
         Body.SetBusy(true);
     }
 
-    private void Release()
+    private void Release(HoldReason reason)
     {
+        if (!_holds.Remove(reason))
+            return;
         _controller.Send(IslandInput.Release);
         Body.SetBusy(false);
     }

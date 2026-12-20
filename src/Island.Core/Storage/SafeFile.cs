@@ -15,12 +15,15 @@ public static class SafeFile
             File.Move(temporary, path);
     }
 
-    /// <summary>Renames to <c>.bad</c>. Failure is ignored: the caller carries on without the file.</summary>
+    /// <summary>Renames to <c>.bad</c>, numbered if that is taken. Failure is ignored.</summary>
     public static void SetAside(string path)
     {
         try
         {
-            File.Move(path, path + ".bad", overwrite: true);
+            string aside = path + ".bad";
+            for (int n = 1; File.Exists(aside); n++)
+                aside = path + ".bad" + n;
+            File.Move(path, aside);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

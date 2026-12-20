@@ -7,6 +7,7 @@ namespace Island.Core.Shelf;
 public sealed class ShelfStore(string directory)
 {
     private readonly string _path = Path.Combine(directory, "shelf.json");
+    private bool _unread; // there is a file that could not be read, so it must not be written over
 
     public IReadOnlyList<ShelfItem> Load()
     {
@@ -24,6 +25,7 @@ public sealed class ShelfStore(string directory)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            _unread = true;
             return []; // may be fine later, so leave it where it is
         }
         SafeFile.SetAside(_path);
@@ -31,8 +33,18 @@ public sealed class ShelfStore(string directory)
     }
 
     /// <exception cref="IOException">The file could not be written; the previous one is unchanged.</exception>
-    public void Save(IReadOnlyList<ShelfItem> items) =>
+    public void Save(IReadOnlyList<ShelfItem> items)
+    {
+        if (_unread)
+        {
+            SafeFile.SetAside(_path);
+            if (File.Exists(_path))
+                throw new IOException("The unreadable shelf file could not be moved aside.");
+            _unread = false;
+        }
+
         SafeFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(items));
+    }
 
     public void Erase()
     {

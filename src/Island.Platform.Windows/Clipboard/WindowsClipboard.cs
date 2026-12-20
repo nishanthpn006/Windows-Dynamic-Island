@@ -243,7 +243,7 @@ public sealed class WindowsClipboard : IClipboardSource
         return file;
     }
 
-    private static async Task<SoftwareBitmap?> DecodeAsync(byte[] picture)
+    private static async Task<SoftwareBitmap?> DecodeAsync(byte[] picture, BitmapAlphaMode alpha = BitmapAlphaMode.Premultiplied)
     {
         using var stream = new InMemoryRandomAccessStream();
         await stream.WriteAsync(picture.AsBuffer());
@@ -251,13 +251,17 @@ public sealed class WindowsClipboard : IClipboardSource
         var decoder = await BitmapDecoder.CreateAsync(stream);
         return decoder.PixelWidth > MaxImageSide || decoder.PixelHeight > MaxImageSide
             ? null
-            : await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+            : await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, alpha);
     }
 
+    /// <summary>Reads only the header: decoding a large picture just to measure it costs hundreds of megabytes.</summary>
     private static async Task<byte[]?> CheckedAsync(byte[] png)
     {
-        using var bitmap = await DecodeAsync(png);
-        return bitmap is null ? null : png;
+        using var stream = new InMemoryRandomAccessStream();
+        await stream.WriteAsync(png.AsBuffer());
+        stream.Seek(0);
+        var decoder = await BitmapDecoder.CreateAsync(stream);
+        return decoder.PixelWidth > MaxImageSide || decoder.PixelHeight > MaxImageSide ? null : png;
     }
 
     private static async Task<byte[]?> ToPngAsync(byte[] picture)
@@ -278,7 +282,8 @@ public sealed class WindowsClipboard : IClipboardSource
     /// <summary>Most programs paste pictures as a 32-bit bottom-up DIB.</summary>
     private static async Task<byte[]> ToDibAsync(byte[] png)
     {
-        using var bitmap = await DecodeAsync(png) ?? throw new InvalidDataException();
+        // Programs that read a DIB's alpha expect it unmultiplied, or edges paste dark.
+        using var bitmap = await DecodeAsync(png, BitmapAlphaMode.Straight) ?? throw new InvalidDataException();
         int width = bitmap.PixelWidth, height = bitmap.PixelHeight, row = width * 4;
         var pixels = new byte[row * height];
         bitmap.CopyToBuffer(pixels.AsBuffer());

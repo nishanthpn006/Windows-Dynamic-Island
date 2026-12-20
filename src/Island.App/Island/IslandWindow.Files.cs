@@ -16,7 +16,7 @@ public sealed partial class IslandWindow
             return;
         _picking = true;
         _window.TakeFocus();
-        Hold(); // the island stays while the picker is up
+        Hold(HoldReason.Picking); // the island stays while the picker is up
         try
         {
             var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(AppWindow.Id);
@@ -30,7 +30,7 @@ public sealed partial class IslandWindow
         finally
         {
             _picking = false;
-            Release();
+            Release(HoldReason.Picking);
         }
     }
 
@@ -38,7 +38,7 @@ public sealed partial class IslandWindow
     {
         if (!Offers(e))
             return;
-        Hold(); // opens a closed island
+        Hold(HoldReason.Dragging); // opens a closed island
         Body.ShowTab(IslandTab.Files);
     }
 
@@ -46,9 +46,9 @@ public sealed partial class IslandWindow
 
     private void OnDragLeave(object sender, DragEventArgs e)
     {
-        // Also raised when moving between elements inside the island.
-        if (!PointerInside())
-            EndDrag();
+        // Also raised between elements inside the island, where DragEnter follows and holds again. Asking
+        // where the pointer is would miss a drag cancelled over the pill and leave the island held.
+        EndDrag();
     }
 
     private async void OnDrop(object sender, DragEventArgs e)
@@ -74,7 +74,7 @@ public sealed partial class IslandWindow
 
     private void EndDrag()
     {
-        Release();
+        Release(HoldReason.Dragging);
         _controller.ReportPointer(PointerInside());
     }
 
