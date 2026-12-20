@@ -7,6 +7,7 @@ using Island.Core.Display;
 using Island.Core.Layout;
 using Island.Core.Settings;
 using Island.Core.State;
+using Island.Platform.Windows.Controls;
 using Island.Platform.Windows.Display;
 using Island.Platform.Windows.Fullscreen;
 using Island.Platform.Windows.Input;
@@ -38,6 +39,7 @@ public sealed partial class IslandWindow : Window
     private readonly Coordinator _coordinator;
     private readonly ClipboardFeature _clipboard;
     private readonly ShelfFeature _shelf;
+    private readonly AudioService _audio = new();
     private bool _picking;
     private readonly SettingsStore _store;
     private bool _suppressed, _hiddenByUser;
@@ -93,6 +95,7 @@ public sealed partial class IslandWindow : Window
         _shelf = new ShelfFeature(data.Path, logger);
         Body.Shelf.Attach(_shelf);
         Body.Shelf.AddRequested += PickFiles;
+        Body.QuickControls.Attach(_audio, () => DisplayPlacement.Choose(_displays.Displays, _settings));
         _media.Changed += () =>
         {
             Body.Refresh(_settings); // first, so an opening island already holds the new content
@@ -144,6 +147,7 @@ public sealed partial class IslandWindow : Window
             mediaPeek.Cancel();
             source.Dispose();
             _clipboard.Dispose();
+            _audio.Dispose();
             _notifications.Clear();
             _media.Dispose();
             CompositionTarget.Rendering -= OnFrame;
@@ -174,6 +178,7 @@ public sealed partial class IslandWindow : Window
         _source.SetEnabled(settings.NotificationsEnabled);
         _clipboard.Apply(settings);
         _shelf.Apply(settings);
+        Body.QuickControls.Show(settings);
         Body.Clipboard.SetEnabled(settings.ClipboardEnabled);
         RefreshBody();
         if (_shown)

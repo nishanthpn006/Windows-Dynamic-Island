@@ -1,3 +1,4 @@
+using Island.Core.Controls;
 using Island.Core.Display;
 using Island.Core.Notifications;
 using Island.Core.Settings;
@@ -83,6 +84,21 @@ public sealed partial class SettingsWindow : Window
         ClipboardLimit.Value = settings.ClipboardLimit;
         ShelfPersist.IsOn = settings.ShelfPersist;
         ShelfThumbnails.IsOn = settings.ShelfThumbnails;
+        ShowVolume.IsOn = settings.ShowVolume;
+        ShowBrightness.IsOn = settings.ShowBrightness;
+        ShortcutChoices.Children.Clear();
+        foreach (var shortcut in Shortcuts.All)
+        {
+            var box = new CheckBox
+            {
+                Content = shortcut.Label,
+                Tag = shortcut.Id,
+                IsChecked = settings.HiddenShortcuts?.Contains(shortcut.Id) != true,
+            };
+            box.Checked += OnChanged;
+            box.Unchecked += OnChanged;
+            ShortcutChoices.Children.Add(box);
+        }
         _loading = false;
     }
 
@@ -138,7 +154,11 @@ public sealed partial class SettingsWindow : Window
                 ClipboardLimit: Number(ClipboardLimit, 50),
                 ClipboardExcludeSensitive: ClipboardExcludeSensitive.IsOn,
                 ShelfPersist: ShelfPersist.IsOn,
-                ShelfThumbnails: ShelfThumbnails.IsOn));
+                ShelfThumbnails: ShelfThumbnails.IsOn,
+                ShowVolume: ShowVolume.IsOn,
+                ShowBrightness: ShowBrightness.IsOn,
+                HiddenShortcuts: [.. ShortcutChoices.Children.OfType<CheckBox>()
+                    .Where(b => b.IsChecked != true).Select(b => (string)b.Tag)]));
             Error.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

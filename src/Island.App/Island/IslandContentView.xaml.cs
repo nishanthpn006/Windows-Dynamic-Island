@@ -43,10 +43,13 @@ public sealed partial class IslandContentView : UserControl
     public Control DefaultFocus => _content == IslandContent.Notification ? Card.DefaultFocus
         : _tab == IslandTab.Clipboard ? Clips.DefaultFocus
         : _tab == IslandTab.Files ? Files.DefaultFocus
+        : _tab == IslandTab.Controls ? Controls.DefaultFocus
         : _content == IslandContent.Media ? Media.DefaultFocus
         : QuitButton;
 
-    public bool IsSeeking => Media.IsSeeking;
+    public bool IsSeeking => Media.IsSeeking || Controls.IsDragging;
+
+    public ControlsView QuickControls => Controls;
 
     public ClipboardView Clipboard => Clips;
 
@@ -127,11 +130,13 @@ public sealed partial class IslandContentView : UserControl
         Media.Visibility = Visible(!card && home && _content == IslandContent.Media);
         Clips.Visibility = Visible(!card && _tab == IslandTab.Clipboard);
         Files.Visibility = Visible(!card && _tab == IslandTab.Files);
+        Controls.Visibility = Visible(!card && _tab == IslandTab.Controls);
         Card.Visibility = Visible(card);
         Tabs.Visibility = Visible(!_peeking);
         HomeTab.IsChecked = home;
         ClipboardTab.IsChecked = _tab == IslandTab.Clipboard;
         FilesTab.IsChecked = _tab == IslandTab.Files;
+        ControlsTab.IsChecked = _tab == IslandTab.Controls;
 
         if (swapped && _expanded && !_reduced)
             SwapIn.Begin();
@@ -154,6 +159,7 @@ public sealed partial class IslandContentView : UserControl
         Media.SetLive(Media.Visibility == Visibility.Visible && _expanded && !_hidden);
         Clips.SetLive(Clips.Visibility == Visibility.Visible && _expanded && !_hidden);
         Files.SetLive(Files.Visibility == Visibility.Visible && _expanded && !_hidden);
+        Controls.SetLive(Controls.Visibility == Visibility.Visible && _expanded && !_hidden);
     }
 
     private void OnTab(object sender, RoutedEventArgs e)

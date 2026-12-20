@@ -31,7 +31,10 @@ public sealed record IslandSettings(
     int ClipboardLimit = 50,
     bool ClipboardExcludeSensitive = true,
     bool ShelfPersist = true,
-    bool ShelfThumbnails = true)
+    bool ShelfThumbnails = true,
+    bool ShowVolume = true,
+    bool ShowBrightness = true,
+    IReadOnlyList<string>? HiddenShortcuts = null)
 {
     public const int CurrentVersion = 1;
 }
