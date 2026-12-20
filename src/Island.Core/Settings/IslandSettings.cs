@@ -2,7 +2,7 @@ namespace Island.Core.Settings;
 
 public enum IslandMode { Pill, Notch }
 
-public enum IslandTheme { Black, Graphite }
+public enum IslandTheme { Black, Graphite, Glass }
 
 public enum MediaDisplay { PlayingAndPaused, PlayingOnly }
 

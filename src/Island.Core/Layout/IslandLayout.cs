@@ -13,6 +13,9 @@ public static class IslandLayout
     public const double TabRowHeight = 32, MediaHeight = 196, HomeHeight = 244, TallHeight = 248;
     public const double TopGap = 8;
 
+    /// <summary>A notification on its own is a small pill; lyrics are a wider, shorter island.</summary>
+    public const double AlertWidth = 400, AlertHeight = 64, LyricsWidth = 540, LyricsHeight = 156;
+
     /// <summary>Margin kept around the pill for antialiasing and spring overshoot.</summary>
     public const double Slack = 8;
 
@@ -20,7 +23,7 @@ public static class IslandLayout
     public const double MaxSize = 1.2;
 
     /// <summary>The window never resizes; only the pill inside it does. It has room for the largest size.</summary>
-    public const double WindowWidth = ExpandedWidth * MaxSize + 40, WindowHeight = TopGap + TallHeight * MaxSize + 32;
+    public const double WindowWidth = LyricsWidth * MaxSize + 40, WindowHeight = TopGap + TallHeight * MaxSize + 32;
 
     public static double TabHeight(IslandTab tab) => tab switch
     {
@@ -30,12 +33,13 @@ public static class IslandLayout
     };
 
     public static PillShape Shape(
-        IslandMode mode, double progress, double expandedHeight = ExpandedHeight, double expandedRadius = ExpandedRadius)
+        IslandMode mode, double progress, double expandedHeight = ExpandedHeight, double expandedRadius = ExpandedRadius,
+        double expandedWidth = ExpandedWidth)
     {
         double radius = Lerp(CollapsedRadius, expandedRadius, progress);
         bool notch = mode == IslandMode.Notch; // hangs from the screen edge: no gap, square top
         return new PillShape(
-            Lerp(CollapsedWidth, ExpandedWidth, progress),
+            Lerp(CollapsedWidth, expandedWidth, progress),
             Lerp(CollapsedHeight, expandedHeight, progress),
             notch ? 0 : TopGap, notch ? 0 : radius, radius);
 

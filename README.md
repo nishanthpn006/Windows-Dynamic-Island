@@ -32,7 +32,8 @@ as a small black pill and expands when you point at it.
   (opening the view sends the title, artist, album and length to lrclib.net)
 - Now Playing for apps that use Windows media controls: artwork, title, artist,
   progress, play, pause, previous, next and seek
-- A notification card with queueing and dismissal
+- A compact notification pill with queueing and dismissal
+- Black, Graphite and Glass themes
 - Clipboard history with search and pinning, encrypted on this PC, off until you
   turn it on
 - A file shelf: drop or pick files, open them later; originals are never touched

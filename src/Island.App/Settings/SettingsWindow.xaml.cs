@@ -80,7 +80,7 @@ public sealed partial class SettingsWindow : Window
         Startup.IsOn = _island.StartsWithWindows;
         Mode.ItemsSource = Enum.GetNames<IslandMode>();
         Mode.SelectedIndex = (int)settings.Mode;
-        Theme.ItemsSource = Enum.GetNames<IslandTheme>();
+        Theme.ItemsSource = new[] { "Black", "Graphite", "Glass / Transparent" }; // in the enum's order
         Theme.SelectedIndex = (int)settings.Theme;
 
         List<Choice> monitors = [new("Primary monitor", null)];
