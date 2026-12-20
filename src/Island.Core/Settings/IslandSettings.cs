@@ -29,7 +29,9 @@ public sealed record IslandSettings(
     bool ClipboardText = true,
     bool ClipboardImages = true,
     int ClipboardLimit = 50,
-    bool ClipboardExcludeSensitive = true)
+    bool ClipboardExcludeSensitive = true,
+    bool ShelfPersist = true,
+    bool ShelfThumbnails = true)
 {
     public const int CurrentVersion = 1;
 }

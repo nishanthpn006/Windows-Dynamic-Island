@@ -37,6 +37,8 @@ public sealed partial class IslandWindow : Window
     private readonly NotificationQueue _notifications;
     private readonly Coordinator _coordinator;
     private readonly ClipboardFeature _clipboard;
+    private readonly ShelfFeature _shelf;
+    private bool _picking;
     private readonly SettingsStore _store;
     private bool _suppressed, _hiddenByUser;
     private readonly Stopwatch _clock = new();
@@ -88,6 +90,9 @@ public sealed partial class IslandWindow : Window
             UpdateRegion();
         };
         HoldWhileTyping(Body.Clipboard.SearchBox);
+        _shelf = new ShelfFeature(data.Path, logger);
+        Body.Shelf.Attach(_shelf);
+        Body.Shelf.AddRequested += PickFiles;
         _media.Changed += () =>
         {
             Body.Refresh(_settings); // first, so an opening island already holds the new content
@@ -168,6 +173,7 @@ public sealed partial class IslandWindow : Window
         _media.SetEnabled(settings.MediaEnabled);
         _source.SetEnabled(settings.NotificationsEnabled);
         _clipboard.Apply(settings);
+        _shelf.Apply(settings);
         Body.Clipboard.SetEnabled(settings.ClipboardEnabled);
         RefreshBody();
         if (_shown)
@@ -208,7 +214,7 @@ public sealed partial class IslandWindow : Window
         box.LostFocus += (_, _) => _controller.Send(IslandInput.Release);
         Activated += (_, e) =>
         {
-            if (e.WindowActivationState == WindowActivationState.Deactivated)
+            if (e.WindowActivationState == WindowActivationState.Deactivated && !_picking)
                 _controller.Send(IslandInput.Release);
         };
     }

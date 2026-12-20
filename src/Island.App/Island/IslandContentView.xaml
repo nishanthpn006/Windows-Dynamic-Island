@@ -23,6 +23,8 @@
                               BorderThickness="0" Click="OnTab" />
                 <ToggleButton x:Name="ClipboardTab" Content="Clipboard" Tag="Clipboard" FontSize="12" Height="26"
                               Padding="12,0" BorderThickness="0" Click="OnTab" />
+                <ToggleButton x:Name="FilesTab" Content="Files" Tag="Files" FontSize="12" Height="26" Padding="12,0"
+                              BorderThickness="0" Click="OnTab" />
             </StackPanel>
             <Grid x:Name="Panels" Grid.Row="1">
                 <StackPanel x:Name="Idle" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
@@ -31,6 +33,7 @@
                 </StackPanel>
                 <local:MediaView x:Name="Media" Visibility="Collapsed" />
                 <local:ClipboardView x:Name="Clips" Visibility="Collapsed" />
+                <local:ShelfView x:Name="Files" Visibility="Collapsed" />
                 <local:NotificationView x:Name="Card" Visibility="Collapsed" />
             </Grid>
         </Grid>

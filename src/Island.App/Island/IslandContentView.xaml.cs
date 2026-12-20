@@ -42,12 +42,23 @@ public sealed partial class IslandContentView : UserControl
     /// <summary>The element that gets the keyboard when the island is opened with it.</summary>
     public Control DefaultFocus => _content == IslandContent.Notification ? Card.DefaultFocus
         : _tab == IslandTab.Clipboard ? Clips.DefaultFocus
+        : _tab == IslandTab.Files ? Files.DefaultFocus
         : _content == IslandContent.Media ? Media.DefaultFocus
         : QuitButton;
 
     public bool IsSeeking => Media.IsSeeking;
 
     public ClipboardView Clipboard => Clips;
+
+    public ShelfView Shelf => Files;
+
+    public void ShowTab(IslandTab tab)
+    {
+        if (_tab == tab)
+            return;
+        _tab = tab;
+        Arrange(swapped: true);
+    }
 
     /// <summary>For the warm-up render, so the first opening does not pay for it.</summary>
     public FrameworkElement Warmup => Details;
@@ -115,10 +126,12 @@ public sealed partial class IslandContentView : UserControl
         Idle.Visibility = Visible(!card && home && _content == IslandContent.Idle);
         Media.Visibility = Visible(!card && home && _content == IslandContent.Media);
         Clips.Visibility = Visible(!card && _tab == IslandTab.Clipboard);
+        Files.Visibility = Visible(!card && _tab == IslandTab.Files);
         Card.Visibility = Visible(card);
         Tabs.Visibility = Visible(!_peeking);
         HomeTab.IsChecked = home;
         ClipboardTab.IsChecked = _tab == IslandTab.Clipboard;
+        FilesTab.IsChecked = _tab == IslandTab.Files;
 
         if (swapped && _expanded && !_reduced)
             SwapIn.Begin();
@@ -140,6 +153,7 @@ public sealed partial class IslandContentView : UserControl
         Compact.SetBouncing(playing && !_expanded && !_hidden && !_reduced && !_settings.ReduceMotion);
         Media.SetLive(Media.Visibility == Visibility.Visible && _expanded && !_hidden);
         Clips.SetLive(Clips.Visibility == Visibility.Visible && _expanded && !_hidden);
+        Files.SetLive(Files.Visibility == Visibility.Visible && _expanded && !_hidden);
     }
 
     private void OnTab(object sender, RoutedEventArgs e)

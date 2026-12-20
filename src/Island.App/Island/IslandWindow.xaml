@@ -5,7 +5,8 @@
     xmlns:local="using:Island.App.Island">
     <Grid RequestedTheme="Dark" KeyDown="OnKeyDown">
         <Border x:Name="Pill" HorizontalAlignment="Center" VerticalAlignment="Top"
-                PointerEntered="OnPointerOver" PointerMoved="OnPointerOver" PointerExited="OnPointerExited" PointerPressed="OnPointerPressed">
+                PointerEntered="OnPointerOver" PointerMoved="OnPointerOver" PointerExited="OnPointerExited" PointerPressed="OnPointerPressed"
+                AllowDrop="True" DragEnter="OnDragEnter" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop">
             <local:IslandContentView x:Name="Body" />
         </Border>
     </Grid>

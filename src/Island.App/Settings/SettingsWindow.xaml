@@ -36,6 +36,9 @@
             <NumberBox x:Name="ClipboardLimit" Header="Entries to keep (pinned not counted)" SpinButtonPlacementMode="Inline"
                        Minimum="10" Maximum="200" SmallChange="10" ValueChanged="OnNumberChanged" />
             <Button x:Name="ClearClipboard" Content="Erase clipboard history" Click="OnClearClipboard" />
+            <TextBlock Text="File shelf" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <ToggleSwitch x:Name="ShelfPersist" Header="Remember the shelf after restarting" Toggled="OnChanged" />
+            <ToggleSwitch x:Name="ShelfThumbnails" Header="Show file pictures and icons" Toggled="OnChanged" />
             <Button x:Name="Restore" Content="Restore defaults" Click="OnRestoreDefaults" />
             <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap"
                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"

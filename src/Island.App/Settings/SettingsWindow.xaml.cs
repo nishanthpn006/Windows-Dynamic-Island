@@ -81,6 +81,8 @@ public sealed partial class SettingsWindow : Window
         ClipboardImages.IsOn = settings.ClipboardImages;
         ClipboardExcludeSensitive.IsOn = settings.ClipboardExcludeSensitive;
         ClipboardLimit.Value = settings.ClipboardLimit;
+        ShelfPersist.IsOn = settings.ShelfPersist;
+        ShelfThumbnails.IsOn = settings.ShelfThumbnails;
         _loading = false;
     }
 
@@ -134,7 +136,9 @@ public sealed partial class SettingsWindow : Window
                 ClipboardText: ClipboardText.IsOn,
                 ClipboardImages: ClipboardImages.IsOn,
                 ClipboardLimit: Number(ClipboardLimit, 50),
-                ClipboardExcludeSensitive: ClipboardExcludeSensitive.IsOn));
+                ClipboardExcludeSensitive: ClipboardExcludeSensitive.IsOn,
+                ShelfPersist: ShelfPersist.IsOn,
+                ShelfThumbnails: ShelfThumbnails.IsOn));
             Error.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
