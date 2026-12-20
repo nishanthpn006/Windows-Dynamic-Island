@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Checks the Phase 4 widgets of the built island on the real desktop.
 .DESCRIPTION
@@ -89,6 +89,7 @@ try {
     $battery = [Windows.Forms.SystemInformation]::PowerStatus
     $level = '{0}%' -f [int]($battery.BatteryLifePercent * 100)
     Check 'battery matches Windows' (($texts -join '|') -match "Battery\|$level\|") $level
+    Check 'network shows speeds' ([bool]($texts -match '/s  ↑ ')) ($texts -match '/s')
     Check 'CPU shows a percentage' (($texts -join '|') -match 'CPU\|\d+%')
     Check 'memory total matches Windows' ([bool]($texts -match [regex]::Escape($total))) $total
     foreach ($gpu in Get-CimInstance Win32_VideoController) { Check "lists $($gpu.Name)" ($texts -contains $gpu.Name) }

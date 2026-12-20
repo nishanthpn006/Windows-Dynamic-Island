@@ -46,7 +46,7 @@ internal sealed class WidgetCard
         _title.Text = title;
         _value.Text = value;
         _value.Foreground = warning ? new SolidColorBrush(Microsoft.UI.Colors.OrangeRed) : new SolidColorBrush(Microsoft.UI.Colors.White);
-        _value.FontSize = value == Format.Unavailable ? 13 : 18;
+        _value.FontSize = value.Length > 8 ? 13 : 18;
         _detail.Text = detail;
         _detail.Visibility = detail.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         _bar.Visibility = fraction is null ? Visibility.Collapsed : Visibility.Visible;

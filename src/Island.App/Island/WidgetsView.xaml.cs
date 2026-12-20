@@ -10,7 +10,7 @@ public sealed partial class WidgetsView : UserControl
 {
     private readonly Dictionary<(WidgetKind, long), WidgetCard> _cards = [];
     private WidgetsFeature? _feature;
-    private List<WidgetItem> _items = [new(WidgetKind.Cpu), new(WidgetKind.Memory), new(WidgetKind.Gpu, Expanded: true), new(WidgetKind.Battery)];
+    private List<WidgetItem> _items = [new(WidgetKind.Cpu), new(WidgetKind.Memory), new(WidgetKind.Gpu, Expanded: true), new(WidgetKind.Battery), new(WidgetKind.Network)];
     private string _layout = "";
 
     public WidgetsView() => InitializeComponent();
@@ -63,6 +63,15 @@ public sealed partial class WidgetsView : UserControl
                     battery is null ? Format.Unavailable : battery.Present ? Format.Percent(battery.Percent) : "None",
                     battery is null ? "" : BatteryRules.Describe(battery), battery?.Percent,
                     warning: BatteryRules.IsLow(battery));
+                break;
+            case WidgetKind.Network:
+                var connection = feature.Connection;
+                var speed = feature.Speed;
+                Card(item.Kind, "Network").Show("Network",
+                    connection is null ? "Not connected"
+                        : speed is null ? "Measuring…"
+                        : $"↓ {Format.Speed(speed.Down, SpeedUnit.Auto)}  ↑ {Format.Speed(speed.Up, SpeedUnit.Auto)}",
+                    connection is null ? "" : item.Expanded ? $"Connected · {connection.Name} · {connection.Kind}" : connection.Name);
                 break;
             case WidgetKind.Gpu:
                 if (feature.Gpus.Count == 0)

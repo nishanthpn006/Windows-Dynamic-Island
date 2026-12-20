@@ -16,6 +16,8 @@ internal sealed class WidgetsFeature : IDisposable
     private readonly ILogger _logger;
     private readonly GpuReader _gpu = new();
     private readonly BatteryReader _battery = new();
+    private readonly NetworkReader _network = new();
+    private NetworkSample? _previousNetwork;
     private readonly DispatcherQueueTimer _timer;
     private readonly Dictionary<long, SampleHistory> _gpuHistory = [];
     private CpuTimes? _previousCpu;
@@ -42,6 +44,8 @@ internal sealed class WidgetsFeature : IDisposable
     public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(2);
 
     public BatteryReading? Battery { get; private set; }
+    public NetworkSample? Connection { get; private set; }
+    public NetworkSpeed? Speed { get; private set; }
     public double? Cpu { get; private set; }
     public MemoryReading? Memory { get; private set; }
     public IReadOnlyList<GpuReading> Gpus { get; private set; } = [];
@@ -68,6 +72,7 @@ internal sealed class WidgetsFeature : IDisposable
 
         _timer.Stop();
         (_previousCpu, Cpu, Memory, Gpus) = (null, null, null, []);
+        (_previousNetwork, Connection, Speed) = (null, null, null);
         CpuHistory.Clear();
         MemoryHistory.Clear();
         _gpuHistory.Clear();
@@ -80,6 +85,7 @@ internal sealed class WidgetsFeature : IDisposable
         _timer.Stop();
         _battery.Dispose();
         _gpu.Dispose();
+        _network.Dispose();
     }
 
     private async void Sample()
@@ -89,8 +95,8 @@ internal sealed class WidgetsFeature : IDisposable
         _sampling = true;
         try
         {
-            var (cpu, memory, gpus) = await Task.Run(() =>
-                (CpuMemoryReader.ReadCpu(), CpuMemoryReader.ReadMemory(), _gpu.Read()));
+            var (cpu, memory, gpus, connection) = await Task.Run(() =>
+                (CpuMemoryReader.ReadCpu(), CpuMemoryReader.ReadMemory(), _gpu.Read(), _network.Read()));
             if (!_live)
             {
                 _gpu.Close(); // the read may have reopened the counters
@@ -102,6 +108,7 @@ internal sealed class WidgetsFeature : IDisposable
                 _previousCpu = null; // the PC slept; an average over that means nothing
             (Cpu, _previousCpu, _previousAt) = (cpu is null ? null : Metrics.Cpu(_previousCpu, cpu), cpu, now);
             (Memory, Gpus) = (memory, gpus);
+            (Speed, _previousNetwork, Connection) = (Network.Speed(_previousNetwork, connection), connection, connection);
             CpuHistory.Add(Cpu);
             MemoryHistory.Add(memory?.Percent);
             foreach (var gpu in gpus)
