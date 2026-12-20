@@ -1,4 +1,5 @@
 using Island.Core.Media;
+using Island.Core.Settings;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -24,7 +25,25 @@ internal sealed class LyricsPanel : Grid
     private Lyrics? _lyrics;
     private CancellationTokenSource? _fetch;
     private int _active = -1;
-    private bool _live;
+    private bool _live, _synced = true, _autoScroll = true;
+    private double _size = 14, _currentSize = 18;
+
+    public void Apply(bool preferSynced, LyricsTextSize size, bool autoScroll)
+    {
+        (double small, double large) = size switch
+        {
+            LyricsTextSize.Small => (12d, 15d),
+            LyricsTextSize.Large => (16d, 22d),
+            _ => (14d, 18d),
+        };
+        if ((preferSynced, small, autoScroll) == (_synced, _size, _autoScroll))
+            return;
+        (_synced, _size, _currentSize, _autoScroll) = (preferSynced, small, large, autoScroll);
+        Draw();
+    }
+
+    /// <summary>Timed lyrics are shown as plain ones when synced lyrics are not wanted.</summary>
+    private bool Timed => _synced && _lyrics?.Kind == LyricsKind.Synced;
 
     public LyricsPanel()
     {
@@ -164,7 +183,7 @@ internal sealed class LyricsPanel : Grid
         _lines.Children.Clear();
         _lines.Padding = new(0); // a synced song leaves room above that plain lyrics must not keep
         var kind = _lyrics?.Kind;
-        _caption.Text = kind == LyricsKind.Plain ? "Not synced" : "";
+        _caption.Text = kind == LyricsKind.Plain ? "Not synced" : kind == LyricsKind.Synced && !_synced ? "Synced lyrics off" : "";
         _message.Text = kind switch
         {
             null => "Looking for lyrics…",
@@ -179,8 +198,8 @@ internal sealed class LyricsPanel : Grid
 
         foreach (var line in _lyrics?.Lines ?? [])
         {
-            var text = Text(14, kind == LyricsKind.Plain ? 0.85 : 0.4);
-            text.Text = line.Text.Length > 0 ? line.Text : kind == LyricsKind.Synced ? "♪" : " ";
+            var text = Text(_size, Timed ? 0.4 : 0.85);
+            text.Text = line.Text.Length > 0 ? line.Text : Timed ? "♪" : " ";
             text.TextWrapping = TextWrapping.Wrap;
             text.TextTrimming = TextTrimming.None;
             text.TextAlignment = TextAlignment.Center;
@@ -198,7 +217,7 @@ internal sealed class LyricsPanel : Grid
     private void Follow(bool force)
     {
         _next.Stop();
-        if (!_live || _media is null || _lyrics is not { Kind: LyricsKind.Synced } lyrics)
+        if (!_live || _media is null || !Timed || _lyrics is not { } lyrics)
             return;
         var position = _media.PositionNow(DateTimeOffset.UtcNow);
         int active = Lrc.ActiveIndex(lyrics.Lines, position);
@@ -221,7 +240,7 @@ internal sealed class LyricsPanel : Grid
         if (index < 0 || index >= _lines.Children.Count)
             return;
         var line = (TextBlock)_lines.Children[index];
-        line.FontSize = current ? 18 : 14;
+        line.FontSize = current ? _currentSize : _size;
         line.FontWeight = current ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
         line.Opacity = current ? 1 : 0.4;
         AutomationProperties.SetAutomationId(line, current ? "LyricNow" : "");
@@ -230,7 +249,7 @@ internal sealed class LyricsPanel : Grid
     /// <summary>Scrolls the line being sung to the middle. Room above and below lets the ends get there.</summary>
     private void Centre(bool animate)
     {
-        if (_lyrics is not { Kind: LyricsKind.Synced })
+        if (!Timed || !_autoScroll)
         {
             _lines.Padding = new(0);
             return;

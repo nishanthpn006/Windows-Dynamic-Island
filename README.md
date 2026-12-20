@@ -16,12 +16,18 @@ as a small black pill and expands when you point at it.
 - Invisible while idle: nothing is drawn and clicks pass through. Moving the
   pointer to the top centre of the screen opens it at once. The only things shown
   while closed are a recording in progress and notifications set to stay compact
-- The pause before closing is `LeaveDelayMilliseconds` in settings.json (300)
+- The pause before closing, the size of the area to point at, and hover itself
+  can be changed in Settings
 - Does not take focus on launch or on hover
 - Click to pin, keyboard toggle, and reduced motion
 - Repositions when the display arrangement or scaling changes, or on resume
 - Hides while another program is fullscreen on its monitor
-- Tray icon (Settings, Hide/Show, Quit) and a settings window
+- Tray icon (Settings, Hide/Show, Quit)
+- A settings window with a page per subject and a search box: island size,
+  corners, opacity and animation speed; hover behaviour; lyrics and player
+  parts; apps left out of notifications and clipboard history; which quick
+  controls show and in what order; pinned websites and programs; audio devices;
+  starting with Windows; clearing stored data
 - Lyrics for the playing track from LRCLIB, following playback when synced
   (opening the view sends the title, artist, album and length to lrclib.net)
 - Now Playing for apps that use Windows media controls: artwork, title, artist,

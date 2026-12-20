@@ -145,8 +145,10 @@ public sealed partial class IslandContentView : UserControl
     {
         _settings = settings;
         Media.AllowVolume(settings.ShowVolume);
-        double top = settings.Mode == IslandMode.Notch ? 0 : IslandLayout.ExpandedRadius;
-        Backdrop.CornerRadius = new CornerRadius(top, top, IslandLayout.ExpandedRadius, IslandLayout.ExpandedRadius);
+        Media.Apply(settings);
+        double bottom = settings.CornerRadius;
+        double top = settings.Mode == IslandMode.Notch ? 0 : bottom;
+        Backdrop.CornerRadius = new CornerRadius(top, top, bottom, bottom);
         var media = _media?.Current;
         var notification = _notifications?.Current;
         var content = Presentation.Choose(notification, media, settings);

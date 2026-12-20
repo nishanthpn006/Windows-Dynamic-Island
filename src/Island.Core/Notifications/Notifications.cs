@@ -9,11 +9,19 @@ public sealed record NotificationItem(
 /// <summary>Which notifications the Communication section lists, told by the sending app's name.</summary>
 public static class MessagingApps
 {
-    private static readonly string[] Names =
+    public static IReadOnlyList<string> Names { get; } =
         ["whatsapp", "teams", "slack", "discord", "telegram", "signal", "messenger", "skype", "outlook", "mail",
          "phone link", "zoom", "google chat"];
 
     public static bool Includes(string app) => Names.Any(n => app.Contains(n, StringComparison.OrdinalIgnoreCase));
+}
+
+public static class NotificationRules
+{
+    /// <summary>False for an app the user excluded, or a messaging app while communication is off.</summary>
+    public static bool Allows(string app, Settings.IslandSettings settings) =>
+        settings.NotificationExcludedApps?.Any(e => e.Trim().Equals(app, StringComparison.OrdinalIgnoreCase)) != true
+        && (settings.CommunicationEnabled || !MessagingApps.Includes(app));
 }
 
 public enum NotificationAccess { Available, Denied, NeedsPackageIdentity, Unsupported }

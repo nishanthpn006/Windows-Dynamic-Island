@@ -26,6 +26,8 @@ public static class ClipboardRules
         if (capture.CanInclude == 0 || capture.Formats.Any(f =>
                 f is "ExcludeClipboardContentFromMonitorProcessing" or "Clipboard Viewer Ignore"))
             return null;
+        if (capture.SourceApp is { } app && settings.ClipboardExcludedApps?.Any(e => Name(e) == Name(app)) == true)
+            return null;
 
         if (settings.ClipboardText && !string.IsNullOrEmpty(capture.Text))
         {
@@ -36,6 +38,12 @@ public static class ClipboardRules
         return settings.ClipboardImages && capture.Png is { Length: > 0 and <= MaxImageBytes }
             ? ClipboardKind.Image
             : null;
+    }
+
+    private static string Name(string program)
+    {
+        string name = program.Trim().ToLowerInvariant();
+        return name.EndsWith(".exe", StringComparison.Ordinal) ? name[..^4] : name;
     }
 
     /// <summary>A private key, or nothing but a valid card number. Deliberately narrow.</summary>

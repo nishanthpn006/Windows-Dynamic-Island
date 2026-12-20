@@ -16,8 +16,11 @@ public static class IslandLayout
     /// <summary>Margin kept around the pill for antialiasing and spring overshoot.</summary>
     public const double Slack = 8;
 
-    /// <summary>The window never resizes; only the pill inside it does.</summary>
-    public const double WindowWidth = ExpandedWidth + 40, WindowHeight = TopGap + TallHeight + 32;
+    /// <summary>The largest the island may be set to be.</summary>
+    public const double MaxSize = 1.2;
+
+    /// <summary>The window never resizes; only the pill inside it does. It has room for the largest size.</summary>
+    public const double WindowWidth = ExpandedWidth * MaxSize + 40, WindowHeight = TopGap + TallHeight * MaxSize + 32;
 
     public static double TabHeight(IslandTab tab) => tab switch
     {
@@ -26,9 +29,10 @@ public static class IslandLayout
         _ => HomeHeight,
     };
 
-    public static PillShape Shape(IslandMode mode, double progress, double expandedHeight = ExpandedHeight)
+    public static PillShape Shape(
+        IslandMode mode, double progress, double expandedHeight = ExpandedHeight, double expandedRadius = ExpandedRadius)
     {
-        double radius = Lerp(CollapsedRadius, ExpandedRadius, progress);
+        double radius = Lerp(CollapsedRadius, expandedRadius, progress);
         bool notch = mode == IslandMode.Notch; // hangs from the screen edge: no gap, square top
         return new PillShape(
             Lerp(CollapsedWidth, ExpandedWidth, progress),
@@ -39,12 +43,22 @@ public static class IslandLayout
     }
 
     /// <summary>The part of the window, in window pixels, that is drawn and receives clicks.</summary>
-    public static PixelRect Region(PillShape shape, PixelRect window, double scale)
+    /// <param name="size">The chosen island size; the gap to the screen edge stays as it is.</param>
+    public static PixelRect Region(PillShape shape, PixelRect window, double scale, double size = 1)
     {
-        double half = (shape.Width / 2 + Slack) * scale;
+        double half = (shape.Width * size / 2 + Slack) * scale;
         int left = (int)Math.Floor(window.Width / 2.0 - half);
         int right = (int)Math.Ceiling(window.Width / 2.0 + half);
-        int bottom = (int)Math.Ceiling((shape.TopGap + shape.Height + Slack) * scale);
+        int bottom = (int)Math.Ceiling((shape.TopGap + shape.Height * size + Slack) * scale);
         return new PixelRect(left, 0, right - left, bottom);
+    }
+
+    /// <summary>Where a pointer opens the closed island: around the top centre, larger or smaller as chosen.</summary>
+    public static PixelRect HoverArea(IslandMode mode, PixelRect window, double scale, int percent, double size = 1)
+    {
+        var closed = Region(Shape(mode, 0), window, scale, size);
+        int width = (int)Math.Round(closed.Width * percent / 100.0);
+        int height = (int)Math.Round(closed.Height * percent / 100.0);
+        return new PixelRect((window.Width - width) / 2, 0, width, height);
     }
 }

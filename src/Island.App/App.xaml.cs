@@ -73,9 +73,8 @@ public partial class App : Application
         if (_settingsWindow is null)
         {
             _settingsWindow = new SettingsWindow(
-                _services!.GetRequiredService<SettingsStore>(), _window!.Displays,
-                _services!.GetRequiredService<INotificationSource>().Access, _window.ClearClipboard, _window.ClearShelf,
-                GpuReader.AdapterNames(), _window.FindPlaces, logger);
+                _services!.GetRequiredService<SettingsStore>(), _window!,
+                _services!.GetRequiredService<INotificationSource>().Access, GpuReader.AdapterNames(), logger);
             _settingsWindow.Closed += (_, _) =>
             {
                 _settingsWindow = null;

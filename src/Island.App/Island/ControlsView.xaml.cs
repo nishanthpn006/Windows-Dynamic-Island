@@ -106,18 +106,21 @@ public sealed partial class ControlsView : UserControl
         if (!settings.ShowBrightness)
             Note.Visibility = Visibility.Collapsed;
 
-        var shortcuts = Shortcuts.Visible(settings.HiddenShortcuts);
+        PowerBar.Visibility = Visible(settings.ShowPowerModes);
         _tiles.Clear();
         ShortcutPanel.Children.Clear();
-        // Wi-Fi to Do not disturb, then mute and battery, then the rest.
-        string[] first = ["wifi", "bluetooth", "nightlight", "dnd"];
-        foreach (var shortcut in shortcuts.Where(x => first.Contains(x.Id)))
-            ShortcutPanel.Children.Add(ButtonFor(shortcut));
-        if (settings.ShowVolume)
-            ShortcutPanel.Children.Add(_mute);
-        ShortcutPanel.Children.Add(_batteryTile);
-        foreach (var shortcut in shortcuts.Where(x => !first.Contains(x.Id)))
-            ShortcutPanel.Children.Add(ButtonFor(shortcut));
+        foreach (string id in Shortcuts.Arrange(settings.ControlOrder, settings.HiddenShortcuts))
+        {
+            if (id == "mute")
+            {
+                if (settings.ShowVolume)
+                    ShortcutPanel.Children.Add(_mute);
+            }
+            else if (id == "battery")
+                ShortcutPanel.Children.Add(_batteryTile);
+            else
+                ShortcutPanel.Children.Add(ButtonFor(Shortcuts.All.First(x => x.Id == id)));
+        }
         MarkRadios();
         MarkQuiet();
 

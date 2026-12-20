@@ -69,6 +69,9 @@ public sealed partial class ShortcutsView : UserControl
         Show();
     }
 
+    /// <summary>The pins were changed somewhere else.</summary>
+    public void Reload() => Show();
+
     private void Show()
     {
         Slots.Children.Clear();

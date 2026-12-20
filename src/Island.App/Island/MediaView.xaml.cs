@@ -1,5 +1,6 @@
 using Island.Core.Controls;
 using Island.Core.Media;
+using Island.Core.Settings;
 using Island.Platform.Windows.Controls;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -20,7 +21,7 @@ public sealed partial class MediaView : UserControl
     private bool _writing, _sending, _live;
     private TimeSpan? _seekTarget;
     private AudioService? _audio;
-    private bool _turning, _showLyrics;
+    private bool _turning, _showLyrics, _progress = true;
     private readonly LyricsPanel _lyrics = new() { Padding = new(18, 6, 18, 8), Visibility = Visibility.Collapsed };
 
     public MediaView()
@@ -64,6 +65,20 @@ public sealed partial class MediaView : UserControl
         ShowVolume();
     }
 
+    /// <summary>Which parts are shown, and how lyrics look.</summary>
+    public void Apply(IslandSettings settings)
+    {
+        _progress = settings.ShowProgress;
+        ArtworkFrame.Visibility = settings.ShowArtwork ? Visibility.Visible : Visibility.Collapsed;
+        Transport.Visibility = settings.ShowPlaybackControls ? Visibility.Visible : Visibility.Collapsed;
+        LyricsButton.Visibility = settings.LyricsEnabled ? Visibility.Visible : Visibility.Collapsed;
+        _lyrics.Apply(settings.LyricsPreferSynced, settings.LyricsTextSize, settings.LyricsAutoScroll);
+        if (!settings.LyricsEnabled && _showLyrics)
+            ShowLyrics(false);
+        if (_media is not null)
+            Show(_media);
+    }
+
     public void AllowVolume(bool allowed) => VolumeRow.Visibility = allowed ? Visibility.Visible : Visibility.Collapsed;
 
     public void Show(MediaSnapshot media)
@@ -83,7 +98,7 @@ public sealed partial class MediaView : UserControl
         Next.IsEnabled = media.Can(MediaControls.Next);
         Previous.IsEnabled = media.Can(MediaControls.Previous);
 
-        var timeline = media.Duration > TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
+        var timeline = _progress && media.Duration > TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
         Seek.Visibility = ElapsedText.Visibility = DurationText.Visibility = timeline;
         Seek.IsEnabled = media.Can(MediaControls.Seek);
         _writing = true;

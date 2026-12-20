@@ -31,7 +31,10 @@ public sealed partial class IslandWindow : Window
     private readonly IslandWindowInterop _window;
     private readonly IslandController _controller;
     private readonly IslandAnimator _animator = new();
-    private readonly GlobalHotkey _hotkey;
+    private GlobalHotkey? _hotkey;
+    private char _hotkeyLetter;
+    private readonly Pins _pins;
+    private readonly string _data;
     private readonly DisplayService _displays;
     private readonly DisplayPlacement _placement = new();
     private readonly FullscreenMonitor _fullscreen;
@@ -99,7 +102,8 @@ public sealed partial class IslandWindow : Window
         _shelf = new ShelfFeature(data.Path, logger);
         Body.Shelf.Attach(_shelf);
         Body.Shelf.AddRequested += PickFiles;
-        var pins = new Pins(data.Path);
+        _data = data.Path;
+        var pins = _pins = new Pins(data.Path);
         _icons = new SiteIcons(data.Path);
         _words = new LyricsService(data.Path);
         Body.Attach(_words);
@@ -131,16 +135,13 @@ public sealed partial class IslandWindow : Window
         };
         source.Arrived += item =>
         {
-            if (_settings.NotificationsEnabled)
+            if (_settings.NotificationsEnabled && NotificationRules.Allows(item.AppName, _settings))
                 _notifications.Add(item);
         };
         source.Removed += _notifications.Remove;
         logger.LogInformation("package identity={Identity}", source is not UnavailableNotificationSource);
 
-        _hotkey = new GlobalHotkey(_window.Handle, 'I');
-        _hotkey.Pressed += OnHotkey;
-        if (!_hotkey.Registered)
-            _logger.LogWarning("Ctrl+Alt+I is in use by another program; keyboard toggle is off");
+        UseHotkey('I');
 
         // Render the content once, invisibly, so the first opening does not pay for it.
         Body.Warmup.Loaded += (_, _) =>
@@ -166,7 +167,7 @@ public sealed partial class IslandWindow : Window
         Closed += (_, _) =>
         {
             store.Changed -= changed;
-            _hotkey.Dispose();
+            _hotkey?.Dispose();
             _displays.Dispose();
             _fullscreen.Dispose();
             _window.MouseMoved -= OnMouseMoved;
@@ -204,7 +205,17 @@ public sealed partial class IslandWindow : Window
     private void ApplySettings(IslandSettings settings)
     {
         _settings = settings;
-        Pill.Background = IslandThemes.Surface(settings.Theme);
+        var surface = IslandThemes.Surface(settings.Theme);
+        surface.Opacity = settings.OpacityPercent / 100.0;
+        Pill.Background = surface;
+        double size = settings.SizePercent / 100.0;
+        Pill.RenderTransformOrigin = new(0.5, 0);
+        Pill.RenderTransform = new ScaleTransform { ScaleX = size, ScaleY = size };
+        UseHotkey(settings.HotkeyLetter[0]);
+        _pins.SiteLimit = settings.MaxPinnedSites;
+        Body.Websites.Reload();
+        foreach (var excluded in _notifications.Recent.Where(r => !NotificationRules.Allows(r.Item.AppName, settings)).ToList())
+            _notifications.Remove(excluded.Item.Id);
         RefreshBody();
         Apply();
         _controller.LeaveDelay = TimeSpan.FromMilliseconds(Math.Clamp(settings.LeaveDelayMilliseconds, 0, 2000));
@@ -239,6 +250,19 @@ public sealed partial class IslandWindow : Window
     public event Action? SettingsRequested;
 
     public Task<IReadOnlyList<Place>?> FindPlaces(string city) => _widgets.FindPlaces(city);
+
+    /// <summary>The keyboard way in: Ctrl+Alt and the chosen letter.</summary>
+    private void UseHotkey(char letter)
+    {
+        if (letter == _hotkeyLetter)
+            return;
+        _hotkey?.Dispose();
+        _hotkeyLetter = letter;
+        _hotkey = new GlobalHotkey(_window.Handle, letter);
+        _hotkey.Pressed += OnHotkey;
+        if (!_hotkey.Registered)
+            _logger.LogWarning("Ctrl+Alt+{Key} is in use by another program; keyboard toggle is off", letter);
+    }
 
     private void TurnOnClipboard()
     {
@@ -351,7 +375,8 @@ public sealed partial class IslandWindow : Window
         : default;
 
     private PixelRect Region(double progress, double height) => IslandLayout.Region(
-        IslandLayout.Shape(_settings.Mode, progress, height), _window.Bounds, _window.Scale);
+        IslandLayout.Shape(_settings.Mode, progress, height, _settings.CornerRadius), _window.Bounds, _window.Scale,
+        _settings.SizePercent / 100.0);
 
     private void UpdateRegion() => _window.SetInteractiveRegion(CurrentRegion());
 
@@ -406,7 +431,7 @@ public sealed partial class IslandWindow : Window
 
     private void OnMouseMoved()
     {
-        if (_suppressed || !_shown)
+        if (_suppressed || !_shown || (!_settings.HoverToOpen && !_controller.Expanded))
             return;
 
         // A button held elsewhere is someone dragging a window or selecting text across the top of the
@@ -431,7 +456,8 @@ public sealed partial class IslandWindow : Window
 
         // Not the drawn region: that is empty while closed, and still large while closing.
         var area = _controller.Expanded ? Region(1, _animating ? Math.Max(_height.Value, _height.Target) : Body.ExpandedHeight)
-            : Region(0, Body.ExpandedHeight);
+            : IslandLayout.HoverArea(_settings.Mode, _window.Bounds, _window.Scale, _settings.HoverPercent,
+                _settings.SizePercent / 100.0);
         return area.Offset(_window.Bounds.X, _window.Bounds.Y).Contains(x, y);
     }
 
@@ -513,8 +539,9 @@ public sealed partial class IslandWindow : Window
         if (_frames++ > 0)
             _longestGap = Math.Max(_longestGap, delta);
 
-        _animator.Advance(delta);
-        _height.Advance(delta);
+        double step = delta * _settings.AnimationSpeedPercent / 100.0;
+        _animator.Advance(step);
+        _height.Advance(step);
         Apply();
 
         if (!_animator.IsSettled || !_height.IsSettled)
@@ -529,7 +556,7 @@ public sealed partial class IslandWindow : Window
 
     private void Apply()
     {
-        var shape = IslandLayout.Shape(_settings.Mode, _animator.Progress, _height.Value);
+        var shape = IslandLayout.Shape(_settings.Mode, _animator.Progress, _height.Value, _settings.CornerRadius);
         Pill.Width = shape.Width;
         Pill.Height = shape.Height;
         Pill.Margin = new Thickness(0, shape.TopGap, 0, 0);

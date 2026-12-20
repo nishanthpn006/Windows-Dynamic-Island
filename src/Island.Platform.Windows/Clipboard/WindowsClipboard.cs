@@ -100,6 +100,25 @@ public sealed class WindowsClipboard : IClipboardSource
         return Native.DefSubclassProc(hwnd, msg, wParam, lParam);
     }
 
+    /// <summary>The program that put this on the clipboard, or else the one in front. Never logged.</summary>
+    private static string? SourceApp()
+    {
+        nint window = GetClipboardOwner();
+        if (window == 0)
+            window = GetForegroundWindow();
+        if (window == 0 || GetWindowThreadProcessId(window, out uint id) == 0)
+            return null;
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById((int)id);
+            return process.ProcessName;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     private async void Read()
     {
         try
@@ -114,6 +133,7 @@ public sealed class WindowsClipboard : IClipboardSource
             int? canInclude = null;
             string? text = null;
             byte[]? png = null, dib = null;
+            string? source = SourceApp(); // asked at once, before the copier moves on
             try
             {
                 for (uint format = EnumClipboardFormats(0); format != 0; format = EnumClipboardFormats(format))
@@ -149,7 +169,7 @@ public sealed class WindowsClipboard : IClipboardSource
                 png = await CheckedAsync(png);
 
             if (!_disposed && _listening)
-                Copied?.Invoke(new ClipboardCapture(text, png, formats, canInclude));
+                Copied?.Invoke(new ClipboardCapture(text, png, formats, canInclude, source));
         }
         catch (Exception e) // an unreadable format is skipped; only the kind of error is logged
         {
@@ -311,6 +331,9 @@ public sealed class WindowsClipboard : IClipboardSource
         Native.DestroyWindow(_hwnd);
     }
 
+    [DllImport("user32.dll")] private static extern nint GetClipboardOwner();
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);
     [DllImport("user32.dll")] private static extern bool AddClipboardFormatListener(nint hwnd);
     [DllImport("user32.dll")] private static extern bool RemoveClipboardFormatListener(nint hwnd);
     [DllImport("user32.dll")] private static extern bool OpenClipboard(nint owner);

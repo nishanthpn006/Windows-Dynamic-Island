@@ -50,6 +50,9 @@ public sealed partial class WebsitesView : UserControl
             Close("");
     }
 
+    /// <summary>The pins were changed somewhere else, or how many may be pinned was.</summary>
+    public void Reload() => Show();
+
     private void Show()
     {
         Tiles.Children.Clear();
@@ -58,9 +61,9 @@ public sealed partial class WebsitesView : UserControl
         for (int n = 0; n < _pins.Sites.Count; n++)
             Place(Card(_pins.Sites[n]), n);
         var add = AddCard();
-        if (_pins.Sites.Count < Pins.MaxSites)
+        if (_pins.Sites.Count < _pins.SiteLimit)
             Place(add, _pins.Sites.Count);
-        DefaultFocus = _pins.Sites.Count < Pins.MaxSites ? add : (Button)((Grid)Tiles.Children[0]).Children[0];
+        DefaultFocus = _pins.Sites.Count < _pins.SiteLimit ? add : (Button)((Grid)Tiles.Children[0]).Children[0];
     }
 
     private void Place(FrameworkElement card, int n)

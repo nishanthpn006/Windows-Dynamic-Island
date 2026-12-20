@@ -12,11 +12,11 @@
 
         <Grid ColumnSpacing="14">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="84" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Border Width="84" Height="84" CornerRadius="16" Background="{StaticResource IslandTileBrush}">
+            <Border x:Name="ArtworkFrame" Width="84" Height="84" CornerRadius="16" Background="{StaticResource IslandTileBrush}">
                 <Grid>
                     <FontIcon Glyph="&#xE8D6;" FontSize="28" Opacity="0.5" />
                     <Image x:Name="Artwork" Stretch="UniformToFill" />
@@ -34,7 +34,7 @@
                             AutomationProperties.AutomationId="LyricsButton" Click="OnLyrics" />
                 </StackPanel>
             </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <StackPanel x:Name="Transport" Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                 <Button x:Name="Previous" Style="{StaticResource IconButton}" Width="38" Height="38" CornerRadius="19"
                         AutomationProperties.Name="Previous track" Click="OnPrevious">
                     <FontIcon Glyph="&#xEB9E;" FontSize="18" />

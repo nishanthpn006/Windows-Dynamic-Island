@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <Window
     x:Class="Island.App.Settings.SettingsWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -7,50 +8,227 @@
     <Window.SystemBackdrop>
         <MicaBackdrop />
     </Window.SystemBackdrop>
-    <ScrollViewer>
-        <StackPanel Padding="24" Spacing="16">
-            <ComboBox x:Name="Mode" Header="Mode" HorizontalAlignment="Stretch" SelectionChanged="OnChanged" />
-            <ComboBox x:Name="Theme" Header="Theme" HorizontalAlignment="Stretch" SelectionChanged="OnChanged" />
-            <ComboBox x:Name="Monitor" Header="Monitor" HorizontalAlignment="Stretch" SelectionChanged="OnChanged" />
-            <NumberBox x:Name="HorizontalOffset" Header="Horizontal offset" SpinButtonPlacementMode="Inline"
-                       Minimum="-2000" Maximum="2000" SmallChange="10" ValueChanged="OnNumberChanged" />
-            <NumberBox x:Name="VerticalOffset" Header="Vertical offset (pill mode)" SpinButtonPlacementMode="Inline"
-                       Minimum="0" Maximum="200" SmallChange="4" ValueChanged="OnNumberChanged" />
-            <ToggleSwitch x:Name="HideInFullscreen" Header="Hide over fullscreen windows" Toggled="OnChanged" />
-            <ToggleSwitch x:Name="ReduceMotion" Header="Reduce motion" Toggled="OnChanged" />
-            <TextBlock Text="Media" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-            <ToggleSwitch x:Name="MediaEnabled" Header="Show what is playing" Toggled="OnChanged" />
-            <ToggleSwitch x:Name="MediaAutoExpand" Header="Open briefly when the track changes" Toggled="OnChanged" />
-            <ComboBox x:Name="MediaShows" Header="Show media" HorizontalAlignment="Stretch" SelectionChanged="OnChanged" />
-            <TextBlock Text="Notifications" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-            <TextBlock x:Name="NotificationStatus" TextWrapping="Wrap" Opacity="0.7" />
-            <ToggleSwitch x:Name="NotificationsEnabled" Header="Show notifications" Toggled="OnChanged" />
-            <ToggleSwitch x:Name="NotificationPreviews" Header="Show title and text" Toggled="OnChanged" />
-            <NumberBox x:Name="NotificationSeconds" Header="Dismiss after (seconds)" SpinButtonPlacementMode="Inline"
-                       Minimum="2" Maximum="30" SmallChange="1" ValueChanged="OnNumberChanged" />
-            <ComboBox x:Name="NotificationShows" Header="When one arrives" HorizontalAlignment="Stretch" SelectionChanged="OnChanged" />
-            <TextBlock Text="Clipboard" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-            <ToggleSwitch x:Name="ClipboardEnabled" Header="Keep a history of what you copy" Toggled="OnChanged" />
-            <ToggleSwitch x:Name="ClipboardText" Header="Record text" Toggled="OnChanged" />
-            <ToggleSwitch x:Name="ClipboardImages" Header="Record images" Toggled="OnChanged" />
-            <ToggleSwitch x:Name="ClipboardExcludeSensitive" Header="Skip card numbers and private keys" Toggled="OnChanged" />
-            <NumberBox x:Name="ClipboardLimit" Header="Entries to keep (pinned not counted)" SpinButtonPlacementMode="Inline"
-                       Minimum="10" Maximum="200" SmallChange="10" ValueChanged="OnNumberChanged" />
-            <Button x:Name="ClearClipboard" Content="Erase clipboard history" Click="OnClearClipboard" />
-            <TextBlock Text="File shelf" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-            <ToggleSwitch x:Name="ShelfPersist" Header="Remember the shelf after restarting" Toggled="OnChanged" />
-            <ToggleSwitch x:Name="ShelfThumbnails" Header="Show file pictures and icons" Toggled="OnChanged" />
-            <Button x:Name="ClearShelf" Content="Clear the shelf" Click="OnClearShelf" />
-            <TextBlock Text="Quick controls" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-            <ToggleSwitch x:Name="ShowVolume" Header="Show volume" Toggled="OnChanged" />
-            <ToggleSwitch x:Name="ShowBrightness" Header="Show brightness" Toggled="OnChanged" />
-            <TextBlock Text="Shortcuts to show" />
-            <StackPanel x:Name="ShortcutChoices" />
-            <local:WidgetSettingsPanel x:Name="Widgets" />
-            <Button x:Name="Restore" Content="Restore defaults" Click="OnRestoreDefaults" />
-            <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap"
-                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                       AutomationProperties.LiveSetting="Assertive" />
-        </StackPanel>
-    </ScrollViewer>
+
+    <Grid x:Name="Root" RequestedTheme="Dark">
+        <Grid.Resources>
+            <!-- The coral accent, for this window only; the island keeps its own. -->
+            <Color x:Key="Coral">#FFFF6B5E</Color>
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FFFF6B5E" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#E6FF6B5E" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#CCFF6B5E" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FFFF6B5E" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#FFFF7F74" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#FFE85B4F" />
+            <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FFFF6B5E" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFFF7F74" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FFE85B4F" />
+            <SolidColorBrush x:Key="SliderThumbBackground" Color="#FFFF6B5E" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFF7F74" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#FFE85B4F" />
+            <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#FFFF6B5E" />
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#FFFF6B5E" />
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#FFFF7F74" />
+            <Style TargetType="ComboBox">
+                <Setter Property="Width" Value="320" />
+            </Style>
+            <Style TargetType="Slider">
+                <Setter Property="Width" Value="320" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+            </Style>
+            <Style TargetType="NumberBox">
+                <Setter Property="Width" Value="320" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+            </Style>
+        </Grid.Resources>
+
+        <NavigationView x:Name="Nav" PaneDisplayMode="Auto" CompactModeThresholdWidth="0" ExpandedModeThresholdWidth="640"
+                        OpenPaneLength="220" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
+                        SelectionChanged="OnCategory">
+            <NavigationView.AutoSuggestBox>
+                <AutoSuggestBox x:Name="Search" PlaceholderText="Search settings" QueryIcon="Find"
+                                AutomationProperties.AutomationId="Search" TextChanged="OnSearchTyped"
+                                QuerySubmitted="OnSearchChosen" />
+            </NavigationView.AutoSuggestBox>
+            <ScrollViewer x:Name="Scroller">
+                <StackPanel Padding="32,20,32,32" Spacing="12" MaxWidth="720" HorizontalAlignment="Stretch">
+                    <TextBlock x:Name="Heading" Style="{ThemeResource TitleTextBlockStyle}" />
+                    <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap"
+                               Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                               AutomationProperties.LiveSetting="Assertive" />
+                    <Grid x:Name="Pages">
+                        <StackPanel x:Name="General" Spacing="16">
+                            <ToggleSwitch x:Name="Startup" Header="Launch when Windows starts" Toggled="OnStartup" />
+                            <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                                       Text="The island has no main window: it starts hidden and stays in the notification area until you quit it." />
+                            <ComboBox x:Name="Mode" Header="Island mode" SelectionChanged="OnChanged" />
+                            <Button x:Name="Restore" Content="Restore default settings" Click="OnRestoreDefaults" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Appearance" Spacing="16" Visibility="Collapsed">
+                            <ComboBox x:Name="Theme" Header="Theme" SelectionChanged="OnChanged" />
+                            <Slider x:Name="IslandSize" Header="Island size (%)" Minimum="80" Maximum="120"
+                                    StepFrequency="5" ValueChanged="OnSlid" />
+                            <Slider x:Name="CornerRadius" Header="Corner radius of the open island" Minimum="8"
+                                    Maximum="36" StepFrequency="2" ValueChanged="OnSlid" />
+                            <Slider x:Name="AnimationSpeed" Header="Animation speed (%)" Minimum="50" Maximum="200"
+                                    StepFrequency="10" ValueChanged="OnSlid" />
+                            <Slider x:Name="Opacity_" Header="Background opacity (%)" Minimum="60" Maximum="100"
+                                    StepFrequency="5" ValueChanged="OnSlid" />
+                            <ToggleSwitch x:Name="ReduceMotion" Header="Reduce motion" Toggled="OnChanged" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Behaviour" Spacing="16" Visibility="Collapsed">
+                            <ToggleSwitch x:Name="HoverToOpen" Header="Open when the pointer reaches the top of the screen"
+                                          Toggled="OnChanged" />
+                            <Slider x:Name="HoverArea" Header="Size of the area to point at (%)" Minimum="50" Maximum="200"
+                                    StepFrequency="10" ValueChanged="OnSlid" />
+                            <Slider x:Name="LeaveDelay" Header="Hide delay after the pointer leaves (ms)" Minimum="0"
+                                    Maximum="2000" StepFrequency="100" ValueChanged="OnSlid" />
+                            <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                                       Text="The island always closes by itself when the pointer leaves, shows nothing at all while idle and has no clock there. The clock and date are in Widgets." />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Position" Spacing="16" Visibility="Collapsed">
+                            <ComboBox x:Name="Monitor" Header="Monitor" SelectionChanged="OnChanged" />
+                            <NumberBox x:Name="HorizontalOffset" Header="Horizontal offset" SpinButtonPlacementMode="Inline"
+                                       Minimum="-2000" Maximum="2000" SmallChange="10" ValueChanged="OnNumberChanged" />
+                            <NumberBox x:Name="VerticalOffset" Header="Vertical offset (pill mode)"
+                                       SpinButtonPlacementMode="Inline" Minimum="0" Maximum="200" SmallChange="4"
+                                       ValueChanged="OnNumberChanged" />
+                            <ToggleSwitch x:Name="HideInFullscreen" Header="Hide over fullscreen windows"
+                                          Toggled="OnChanged" />
+                            <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                                       Text="The island stays above other windows, or it would open behind them. It uses one monitor at a time: the one chosen here, or the primary one while that is unplugged." />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Music" Spacing="16" Visibility="Collapsed">
+                            <ToggleSwitch x:Name="MediaEnabled" Header="Show what is playing" Toggled="OnChanged" />
+                            <ToggleSwitch x:Name="MediaAutoExpand" Header="Open briefly when the track changes"
+                                          Toggled="OnChanged" />
+                            <ComboBox x:Name="MediaShows" Header="Show media" SelectionChanged="OnChanged" />
+                            <ToggleSwitch x:Name="ShowArtwork" Header="Show album artwork" Toggled="OnChanged" />
+                            <ToggleSwitch x:Name="ShowPlaybackControls" Header="Show playback buttons" Toggled="OnChanged" />
+                            <ToggleSwitch x:Name="ShowProgress" Header="Show playback progress" Toggled="OnChanged" />
+                            <TextBlock Text="Lyrics" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <ToggleSwitch x:Name="LyricsEnabled" Header="Offer lyrics" Toggled="OnChanged" />
+                            <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                                       Text="Opening lyrics sends the track's title, artist, album and length to lrclib.net." />
+                            <ToggleSwitch x:Name="LyricsPreferSynced" Header="Follow playback when lyrics are timed"
+                                          Toggled="OnChanged" />
+                            <ToggleSwitch x:Name="LyricsAutoScroll" Header="Scroll to the current line" Toggled="OnChanged" />
+                            <ComboBox x:Name="LyricsSize" Header="Lyrics text size" SelectionChanged="OnChanged" />
+                            <Button x:Name="ClearLyrics" Content="Clear cached lyrics" Click="OnClearLyrics" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Notifications" Spacing="16" Visibility="Collapsed">
+                            <TextBlock x:Name="NotificationStatus" TextWrapping="Wrap" Opacity="0.7" />
+                            <ToggleSwitch x:Name="NotificationsEnabled" Header="Show notifications" Toggled="OnChanged" />
+                            <ToggleSwitch x:Name="NotificationPreviews" Header="Show title and text" Toggled="OnChanged" />
+                            <NumberBox x:Name="NotificationSeconds" Header="Dismiss after (seconds)"
+                                       SpinButtonPlacementMode="Inline" Minimum="2" Maximum="30" SmallChange="1"
+                                       ValueChanged="OnNumberChanged" />
+                            <ComboBox x:Name="NotificationShows" Header="When one arrives" SelectionChanged="OnChanged" />
+                            <TextBlock Text="Apps left out" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <StackPanel x:Name="NotificationExclusions" Spacing="6" />
+                            <Button x:Name="ClearNotifications" Content="Clear notification history"
+                                    Click="OnClearNotifications" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Controls" Spacing="16" Visibility="Collapsed">
+                            <ToggleSwitch x:Name="ShowVolume" Header="Show volume" Toggled="OnChanged" />
+                            <ToggleSwitch x:Name="ShowBrightness" Header="Show brightness" Toggled="OnChanged" />
+                            <ToggleSwitch x:Name="ShowPowerModes" Header="Show the power mode row" Toggled="OnChanged" />
+                            <TextBlock Text="Buttons and their order" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                                       Text="Wi-Fi, Bluetooth and mute switch Windows. Windows gives apps no way to switch Night light, Airplane mode, Do not disturb or energy saver, so those open Settings." />
+                            <StackPanel x:Name="ControlList" Spacing="4" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="WidgetsPage" Spacing="16" Visibility="Collapsed">
+                            <local:WidgetSettingsPanel x:Name="Widgets" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Clipboard" Spacing="16" Visibility="Collapsed">
+                            <ToggleSwitch x:Name="ClipboardEnabled" Header="Keep a history of what you copy"
+                                          Toggled="OnChanged" />
+                            <ToggleSwitch x:Name="ClipboardText" Header="Record text" Toggled="OnChanged" />
+                            <ToggleSwitch x:Name="ClipboardImages" Header="Record images" Toggled="OnChanged" />
+                            <ToggleSwitch x:Name="ClipboardExcludeSensitive" Header="Skip card numbers and private keys"
+                                          Toggled="OnChanged" />
+                            <NumberBox x:Name="ClipboardLimit" Header="Entries to keep (pinned not counted)"
+                                       SpinButtonPlacementMode="Inline" Minimum="10" Maximum="200" SmallChange="10"
+                                       ValueChanged="OnNumberChanged" />
+                            <TextBlock Text="Programs whose copies are not kept" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <StackPanel x:Name="ClipboardExclusions" Spacing="6" />
+                            <Button x:Name="ClearClipboard" Content="Erase clipboard history" Click="OnClearClipboard" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Shelf" Spacing="16" Visibility="Collapsed">
+                            <ToggleSwitch x:Name="ShelfPersist" Header="Remember the shelf after restarting"
+                                          Toggled="OnChanged" />
+                            <ToggleSwitch x:Name="ShelfThumbnails" Header="Show file pictures and icons" Toggled="OnChanged" />
+                            <TextBlock Text="Files on the shelf" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="Removing one here never touches the file itself." Opacity="0.7" />
+                            <StackPanel x:Name="ShelfList" Spacing="4" />
+                            <Button x:Name="ClearShelf" Content="Clear the shelf" Click="OnClearShelf" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Websites" Spacing="16" Visibility="Collapsed">
+                            <Slider x:Name="MaxSites" Header="Most websites to pin" Minimum="1" Maximum="8"
+                                    StepFrequency="1" ValueChanged="OnSlid" />
+                            <TextBlock Text="Pinned websites" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <StackPanel x:Name="SiteList" Spacing="4" />
+                            <Grid ColumnSpacing="8" HorizontalAlignment="Left">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="320" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="SiteAddress" PlaceholderText="Web address" />
+                                <Button x:Name="AddSite" Grid.Column="1" Content="Add website" Click="OnAddSite" />
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel x:Name="Communication" Spacing="16" Visibility="Collapsed">
+                            <ToggleSwitch x:Name="CommunicationEnabled" Header="Show notifications from messaging apps"
+                                          Toggled="OnChanged" />
+                            <TextBlock x:Name="MessagingNote" TextWrapping="Wrap" Opacity="0.7" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Shortcuts" Spacing="16" Visibility="Collapsed">
+                            <ComboBox x:Name="Hotkey" Header="Open the island with Ctrl+Alt+" SelectionChanged="OnChanged" />
+                            <TextBlock Text="Application slots" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <StackPanel x:Name="AppList" Spacing="4" />
+                            <Button x:Name="AddApp" Content="Add program" Click="OnAddApp" />
+                            <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                                       Text="Screenshot, snip and record are buttons in the island's Shortcuts section; they have no keyboard shortcuts of their own." />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Audio" Spacing="16" Visibility="Collapsed">
+                            <ComboBox x:Name="Output" Header="Output device" SelectionChanged="OnDevice" />
+                            <ComboBox x:Name="Input" Header="Input device" SelectionChanged="OnDevice" />
+                            <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                                       Text="These are the Windows default devices: choosing one here changes it for every app." />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Privacy" Spacing="16" Visibility="Collapsed">
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="Clipboard history, the shelf, pins and caches stay on this PC. Only lyrics, weather and website icons go online, and only when you use them. Notification text is never saved." />
+                            <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                                       Text="Related choices: Show title and text (Notifications), apps left out (Notifications and Clipboard)." />
+                            <Button x:Name="ClearCache" Content="Clear cached lyrics, icons and weather" Click="OnClearCache" />
+                            <Button x:Name="OpenData" Content="Open the data folder" Click="OnOpenData" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Advanced" Spacing="16" Visibility="Collapsed">
+                            <TextBlock x:Name="Version" />
+                            <Button x:Name="OpenLogs" Content="Open diagnostic logs" Click="OnOpenLogs" />
+                            <Button x:Name="Reset" Content="Reset everything" Click="OnReset" />
+                            <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                                       Text="Restores default settings and erases clipboard history, the shelf, pins and caches. Your files are not touched." />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </NavigationView>
+    </Grid>
 </Window>

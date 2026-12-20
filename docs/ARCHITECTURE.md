@@ -223,3 +223,20 @@ per-user store (0x800B0109), so that one step is machine-wide and elevated.
 `-Remove` undoes it. Without registration the
 app runs as before. `WindowsNotificationSource` is used only when the process has
 identity, and asks Windows for consent from the UI thread.
+
+## Settings
+`settings.json` is the one record of every choice, with one exception: starting
+with Windows is the current user's `Run` registry entry, which is what Task
+Manager shows, so the two cannot disagree. A missing field takes its default, so
+older files load unchanged; out-of-range values are clamped on load.
+
+The settings window saves by changing the stored record, never by building a new
+one from its controls, so a value it has no control for is kept. The island
+applies every save at once.
+
+The island window is made big enough for the largest island size; the pill is
+scaled inside it and the clipping region scaled to match. Deliberately not
+offered, because they could not do anything: "start minimised" and "close to
+tray" (there is no main window), turning off idle invisibility or adding an idle
+clock (both settled behaviour), and hotkeys for screenshot and recording (there
+are none).

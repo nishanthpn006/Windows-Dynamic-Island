@@ -138,6 +138,7 @@ try {
 
     [T]::PostMessage([T]::FindWindow('STATIC', 'IslandTray'), 0x8001, [IntPtr]::Zero, [IntPtr]0x400) | Out-Null; Wait 2500
     Check 'the order is kept by the settings window' ((& $saved).Items[0].Kind -eq 'Weather')
+    (Get-Ui 'Nav_WidgetsPage').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Wait 800
     $down = @(Find-All ([Windows.Automation.AutomationElement]::NameProperty) 'Move down Weather')[0]
     $down.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Wait 1200
     Check 'a widget moves down' ((& $saved).Items[1].Kind -eq 'Weather') ((& $saved).Items.Kind -join ',')

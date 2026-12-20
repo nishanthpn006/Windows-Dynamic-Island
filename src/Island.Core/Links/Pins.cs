@@ -76,6 +76,9 @@ public sealed class Pins
     }
 
     public IReadOnlyList<PinnedSite> Sites => _sites;
+
+    /// <summary>How many sites may be pinned. Those already there stay when it is lowered.</summary>
+    public int SiteLimit { get; set; } = MaxSites;
     public IReadOnlyList<AppSlot> Apps => _apps;
 
     /// <summary>The last change is shown but could not be written.</summary>
@@ -83,7 +86,7 @@ public sealed class Pins
 
     public bool AddSite(string typed)
     {
-        if (PinnedSite.From(typed) is not { } site || _sites.Count >= MaxSites || _sites.Any(s => s.Url == site.Url))
+        if (PinnedSite.From(typed) is not { } site || _sites.Count >= SiteLimit || _sites.Any(s => s.Url == site.Url))
             return false;
         _sites.Add(site);
         Save();

@@ -396,10 +396,12 @@ finally {
         Start-Island 'island-buttons' @{ Version = 1; MediaEnabled = $false; NotificationsEnabled = $false }
         Wait 1500
         [T.Post]::PostMessage([T.Post]::FindWindow('STATIC', 'IslandTray'), 0x8001, [IntPtr]::Zero, [IntPtr]0x400) | Out-Null; Wait 2500
+        (Get-Ui 'Nav_Clipboard').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Wait 700
         Check 'settings window opens with clipboard off' ((Get-Ui 'ClipboardEnabled').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'Off')
         Open-Island; Click-Id 'ClipboardTab'; Wait 500; Click-Id 'TurnOn'; Wait 1500
         Check 'Turn on is saved' ((Saved).ClipboardEnabled)
         Check 'the open settings window follows' ((Get-Ui 'ClipboardEnabled').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'On')
+        (Get-Ui 'Nav_Controls').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Wait 700
         (Get-Ui 'ShowVolume').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait 700
         Check 'a later change there keeps it on' ((Saved).ClipboardEnabled -and -not (Saved).ShowVolume)
         $window = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Island settings'))

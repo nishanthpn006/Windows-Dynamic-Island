@@ -264,24 +264,34 @@ try {
         $by = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), $id
         $window.FindFirst('Descendants', $by)
     }
+    # Settings has a page per category; a control is only there while its page is open.
+    $pageOf = @{ Mode = 'General'; Restore = 'General'; Theme = 'Appearance'; ReduceMotion = 'Appearance'; Monitor = 'Position'
+        HorizontalOffset = 'Position'; VerticalOffset = 'Position'; HideInFullscreen = 'Position'; MediaEnabled = 'Music'; NotificationsEnabled = 'Notifications' }
+    function Open-Page($name) { (Find-Control "Nav_$name").GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Wait-Pumping 600 }
     $unreachable = @('Mode', 'Theme', 'Monitor', 'HorizontalOffset', 'VerticalOffset', 'HideInFullscreen', 'ReduceMotion', 'Restore' | Where-Object {
+        Open-Page $pageOf[$_]
         $c = Find-Control $_
         -not $c -or -not ($c.Current.IsKeyboardFocusable -or $c.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::IsKeyboardFocusableProperty), $true)))
     })
     Assert-That 'every setting is reachable by keyboard' ($unreachable.Count -eq 0) "($($unreachable -join ', '))"
     function Read-Saved { Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json }
+    Open-Page 'Appearance'
     $was = (Read-Saved).ReduceMotion
     (Find-Control 'ReduceMotion').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait-Pumping 800
     Assert-That 'a change is saved at once' ((Read-Saved).ReduceMotion -ne $was)
+    Open-Page 'Position'
     $moved = New-Object U+RECT
     (Find-Control 'HorizontalOffset').FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), 'InputBox')).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('40')
+    Open-Page 'General'
     (Find-Control 'Restore').SetFocus(); Wait-Pumping 800
     [U]::GetWindowRect($h, [ref]$moved) | Out-Null
     Assert-That 'and applied at once' ([math]::Abs($moved.L - $r.L - (40 - $HorizontalOffset) * $scale) -le 1) "($($r.L) -> $($moved.L))"
     (Find-Control 'Restore').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Wait-Pumping 800
+    $confirm = $window.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Restore'))
+    $confirm.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Wait-Pumping 800
     Assert-That 'restore defaults works' ((Read-Saved).HorizontalOffset -eq 0 -and (Read-Saved).Mode -eq 'Pill')
     # Defaults switch both back on; a real track or toast would move the Quit button.
-    foreach ($id in 'MediaEnabled', 'NotificationsEnabled') { (Find-Control $id).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait-Pumping 500 }
+    foreach ($id in 'MediaEnabled', 'NotificationsEnabled') { Open-Page $pageOf[$id]; (Find-Control $id).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Wait-Pumping 500 }
     $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close(); Wait-Pumping 1000
     Assert-That 'closing settings leaves the island running' ((Get-Count 'settings closed') -eq 1 -and -not $app.HasExited -and [U]::IsWindowVisible($h))
     Assert-That 'is topmost after the settings window' (Test-OnTop)

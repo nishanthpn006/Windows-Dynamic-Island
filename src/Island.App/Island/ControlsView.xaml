@@ -38,7 +38,7 @@
                                    MaximumRowsOrColumns="3" HorizontalAlignment="Right" />
         </ScrollViewer>
 
-        <Border Grid.Row="1" Grid.ColumnSpan="3" Background="{StaticResource IslandTileBrush}" CornerRadius="16"
+        <Border x:Name="PowerBar" Grid.Row="1" Grid.ColumnSpan="3" Background="{StaticResource IslandTileBrush}" CornerRadius="16"
                 Padding="3" VerticalAlignment="Bottom" Height="34">
             <Grid x:Name="PowerRow" ColumnSpacing="3">
                 <Grid.ColumnDefinitions>
