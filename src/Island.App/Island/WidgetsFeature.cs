@@ -1,0 +1,118 @@
+using Island.Core.Widgets;
+using Island.Platform.Windows.Widgets;
+using Microsoft.Extensions.Logging;
+using Microsoft.UI.Dispatching;
+
+namespace Island.App.Island;
+
+/// <summary>
+/// Takes readings for the widgets, only while they can be seen. Windows is asked off the UI thread;
+/// everything else happens on it.
+/// </summary>
+internal sealed class WidgetsFeature : IDisposable
+{
+    private static readonly TimeSpan FirstDelay = TimeSpan.FromMilliseconds(600);
+
+    private readonly ILogger _logger;
+    private readonly GpuReader _gpu = new();
+    private readonly DispatcherQueueTimer _timer;
+    private readonly Dictionary<long, SampleHistory> _gpuHistory = [];
+    private CpuTimes? _previousCpu;
+    private long _previousAt;
+    private bool _live, _sampling, _failed;
+
+    public WidgetsFeature(ILogger logger, DispatcherQueue queue)
+    {
+        _logger = logger;
+        _timer = queue.CreateTimer();
+        _timer.Tick += (_, _) => Sample();
+    }
+
+    public event Action? Updated;
+
+    public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(2);
+
+    public double? Cpu { get; private set; }
+    public MemoryReading? Memory { get; private set; }
+    public IReadOnlyList<GpuReading> Gpus { get; private set; } = [];
+    public SampleHistory CpuHistory { get; } = new();
+    public SampleHistory MemoryHistory { get; } = new();
+
+    public IReadOnlyCollection<double> GpuHistory(long luid) =>
+        _gpuHistory.TryGetValue(luid, out var history) ? history.Values : [];
+
+    public void SetLive(bool live)
+    {
+        if (live == _live)
+            return;
+        _live = live;
+        _logger.LogInformation("widgets sampling={Sampling}", live);
+        if (live)
+        {
+            // The first load needs two readings, so the second comes quickly.
+            _timer.Interval = FirstDelay;
+            _timer.Start();
+            Sample();
+            return;
+        }
+
+        _timer.Stop();
+        (_previousCpu, Cpu, Memory, Gpus) = (null, null, null, []);
+        CpuHistory.Clear();
+        MemoryHistory.Clear();
+        _gpuHistory.Clear();
+        Task.Run(_gpu.Close);
+    }
+
+    public void Dispose()
+    {
+        _live = false;
+        _timer.Stop();
+        _gpu.Dispose();
+    }
+
+    private async void Sample()
+    {
+        if (_sampling || !_live)
+            return;
+        _sampling = true;
+        try
+        {
+            var (cpu, memory, gpus) = await Task.Run(() =>
+                (CpuMemoryReader.ReadCpu(), CpuMemoryReader.ReadMemory(), _gpu.Read()));
+            if (!_live)
+            {
+                _gpu.Close(); // the read may have reopened the counters
+                return;
+            }
+
+            long now = Environment.TickCount64;
+            if (now - _previousAt > 30_000)
+                _previousCpu = null; // the PC slept; an average over that means nothing
+            (Cpu, _previousCpu, _previousAt) = (cpu is null ? null : Metrics.Cpu(_previousCpu, cpu), cpu, now);
+            (Memory, Gpus) = (memory, gpus);
+            CpuHistory.Add(Cpu);
+            MemoryHistory.Add(memory?.Percent);
+            foreach (var gpu in gpus)
+            {
+                if (!_gpuHistory.TryGetValue(gpu.Luid, out var history))
+                    _gpuHistory[gpu.Luid] = history = new();
+                history.Add(gpu.Percent);
+            }
+            if (_timer.Interval != Interval)
+                _timer.Interval = Interval;
+            Updated?.Invoke();
+        }
+        catch (Exception e)
+        {
+            // A broken counter must not take the island down; say so once.
+            if (!_failed)
+                _logger.LogError(e, "widget readings failed");
+            _failed = true;
+        }
+        finally
+        {
+            _sampling = false;
+        }
+    }
+}

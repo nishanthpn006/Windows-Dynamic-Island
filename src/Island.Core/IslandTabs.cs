@@ -1,6 +1,6 @@
 namespace Island.Core;
 
-public enum IslandTab { Home, Clipboard, Files, Controls, Notifications }
+public enum IslandTab { Home, Clipboard, Files, Controls, Widgets, Notifications }
 
 /// <summary>Which tab is showing. An island that opened by itself shows Home, without forgetting the user's.</summary>
 public sealed class TabSelection

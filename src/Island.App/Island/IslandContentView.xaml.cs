@@ -47,12 +47,15 @@ public sealed partial class IslandContentView : UserControl
         : _tabs.Shown == IslandTab.Clipboard ? Clips.DefaultFocus
         : _tabs.Shown == IslandTab.Files ? Files.DefaultFocus
         : _tabs.Shown == IslandTab.Controls ? Controls.DefaultFocus
+        : _tabs.Shown == IslandTab.Widgets ? Widgets.DefaultFocus
         : _content == IslandContent.Media ? Media.DefaultFocus
         : QuitButton;
 
     public bool IsSeeking => Media.IsSeeking || Controls.IsDragging;
 
     public ControlsView QuickControls => Controls;
+
+    public WidgetsView WidgetCards => Widgets;
 
     public ClipboardView Clipboard => Clips;
 
@@ -75,6 +78,7 @@ public sealed partial class IslandContentView : UserControl
         Compact.SetBouncing(false);
         Media.SetLive(false);
         Controls.SetLive(false);
+        Widgets.SetLive(false);
     }
 
     public void Attach(IMediaSessionService media, NotificationQueue notifications)
@@ -134,6 +138,7 @@ public sealed partial class IslandContentView : UserControl
         Clips.Visibility = Visible(!card && tab == IslandTab.Clipboard);
         Files.Visibility = Visible(!card && tab == IslandTab.Files);
         Controls.Visibility = Visible(!card && tab == IslandTab.Controls);
+        Widgets.Visibility = Visible(!card && tab == IslandTab.Widgets);
         Card.Visibility = Visible(card);
         NoNotifications.Visibility = Visible(!card && tab == IslandTab.Notifications);
         Tabs.Visibility = Visible(!_tabs.Peeking);
@@ -141,6 +146,7 @@ public sealed partial class IslandContentView : UserControl
         ClipboardTab.IsChecked = tab == IslandTab.Clipboard;
         FilesTab.IsChecked = tab == IslandTab.Files;
         ControlsTab.IsChecked = tab == IslandTab.Controls;
+        WidgetsTab.IsChecked = tab == IslandTab.Widgets;
         NotificationsTab.IsChecked = tab == IslandTab.Notifications;
 
         if (swapped && _expanded && !_reduced)
@@ -165,6 +171,7 @@ public sealed partial class IslandContentView : UserControl
         Clips.SetLive(Clips.Visibility == Visibility.Visible && _expanded && !_hidden);
         Files.SetLive(Files.Visibility == Visibility.Visible && _expanded && !_hidden);
         Controls.SetLive(Controls.Visibility == Visibility.Visible && _expanded && !_hidden);
+        Widgets.SetLive(Widgets.Visibility == Visibility.Visible && _expanded && !_hidden);
     }
 
     private void OnTab(object sender, RoutedEventArgs e)

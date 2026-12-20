@@ -1,0 +1,8 @@
+<UserControl
+    x:Class="Island.App.Island.WidgetsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer x:Name="Scroller" Padding="14,8,14,12">
+        <StackPanel x:Name="Cards" Spacing="8" />
+    </ScrollViewer>
+</UserControl>
