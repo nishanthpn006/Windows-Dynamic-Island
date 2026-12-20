@@ -78,6 +78,7 @@ function Open-Widgets { Open-Island; Click-Id 'WidgetsTab'; Wait 3500 }
 Start-Island 'island-widgets' @{ Version = 1; MediaEnabled = $false; NotificationsEnabled = $false }
 try {
     Wait 1500
+    Check 'the idle pill shows the time' ([bool]((Texts) -match '^\d{1,2}:\d{2}')) ((Texts) -join ' ')
     Check 'nothing sampled while closed' (-not ((Get-Log) -match 'widgets sampling=True'))
     Open-Widgets
     $texts = Texts

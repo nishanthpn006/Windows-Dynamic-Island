@@ -10,7 +10,7 @@ public sealed partial class WidgetsView : UserControl
 {
     private readonly Dictionary<(WidgetKind, long), WidgetCard> _cards = [];
     private WidgetsFeature? _feature;
-    private List<WidgetItem> _items = [new(WidgetKind.Cpu), new(WidgetKind.Memory), new(WidgetKind.Gpu, Expanded: true), new(WidgetKind.Battery), new(WidgetKind.Network)];
+    private List<WidgetItem> _items = [new(WidgetKind.Cpu), new(WidgetKind.Memory), new(WidgetKind.Gpu, Expanded: true), new(WidgetKind.Battery), new(WidgetKind.Network), new(WidgetKind.Clock), new(WidgetKind.Date)];
     private string _layout = "";
 
     public WidgetsView() => InitializeComponent();
@@ -46,7 +46,8 @@ public sealed partial class WidgetsView : UserControl
         switch (item.Kind)
         {
             case WidgetKind.Cpu:
-                Card(item.Kind, "CPU").Show("CPU", Format.Percent(feature.Cpu), fraction: feature.Cpu,
+                Card(item.Kind, "CPU").Show("CPU",
+                    feature.Cpu is null && feature.CpuHistory.Values.Count == 0 ? "Measuring…" : Format.Percent(feature.Cpu), fraction: feature.Cpu,
                     history: item.Expanded ? feature.CpuHistory.Values : null);
                 break;
             case WidgetKind.Memory:
@@ -72,6 +73,12 @@ public sealed partial class WidgetsView : UserControl
                         : speed is null ? "Measuring…"
                         : $"↓ {Format.Speed(speed.Down, SpeedUnit.Auto)}  ↑ {Format.Speed(speed.Up, SpeedUnit.Auto)}",
                     connection is null ? "" : item.Expanded ? $"Connected · {connection.Name} · {connection.Kind}" : connection.Name);
+                break;
+            case WidgetKind.Clock:
+                Card(item.Kind, "Time").Show("Time", ClockText.Time(DateTime.Now, feature.ClockFormat, feature.ShowSeconds));
+                break;
+            case WidgetKind.Date:
+                Card(item.Kind, "Date").Show("Date", ClockText.Weekday(DateTime.Now), ClockText.Date(DateTime.Now));
                 break;
             case WidgetKind.Gpu:
                 if (feature.Gpus.Count == 0)

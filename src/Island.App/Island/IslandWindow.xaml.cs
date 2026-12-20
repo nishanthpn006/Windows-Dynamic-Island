@@ -96,7 +96,7 @@ public sealed partial class IslandWindow : Window
         Body.Shelf.AddRequested += PickFiles;
         Body.QuickControls.Attach(_audio, () => DisplayPlacement.Choose(_displays.Displays, _settings));
         _widgets = new WidgetsFeature(logger, DispatcherQueue);
-        Body.WidgetCards.Attach(_widgets);
+        Body.Attach(_widgets);
         _media.Changed += () =>
         {
             Body.Refresh(_settings); // first, so an opening island already holds the new content

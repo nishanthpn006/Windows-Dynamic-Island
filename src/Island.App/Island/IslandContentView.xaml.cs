@@ -1,3 +1,5 @@
+using Island.Core.Widgets;
+using BatteryRules = Island.Core.Widgets.Battery;
 using Island.Core;
 using Island.Core.Layout;
 using Island.Core.Media;
@@ -18,6 +20,7 @@ namespace Island.App.Island;
 public sealed partial class IslandContentView : UserControl
 {
     private IMediaSessionService? _media;
+    private WidgetsFeature? _widgets;
     private NotificationQueue? _notifications;
     private IslandContent _content;
     private readonly TabSelection _tabs = new();
@@ -55,8 +58,6 @@ public sealed partial class IslandContentView : UserControl
 
     public ControlsView QuickControls => Controls;
 
-    public WidgetsView WidgetCards => Widgets;
-
     public ClipboardView Clipboard => Clips;
 
     public ShelfView Shelf => Files;
@@ -87,6 +88,22 @@ public sealed partial class IslandContentView : UserControl
         Media.Attach(media);
     }
 
+    internal void Attach(WidgetsFeature widgets)
+    {
+        _widgets = widgets;
+        Widgets.Attach(widgets);
+        widgets.Updated += ShowPill;
+    }
+
+    private void ShowPill()
+    {
+        bool idle = _content == IslandContent.Idle;
+        var battery = _widgets?.Battery;
+        Compact.ShowIdle(
+            idle ? ClockText.Time(DateTime.Now, _widgets?.ClockFormat ?? default, seconds: false) : null,
+            idle && BatteryRules.IsLow(battery) ? Format.Percent(battery!.Percent) : null);
+    }
+
     public void Refresh(IslandSettings settings)
     {
         _settings = settings;
@@ -101,6 +118,7 @@ public sealed partial class IslandContentView : UserControl
         else if (content == IslandContent.Notification)
             Card.Show(notification!, settings.NotificationPreviews);
         Compact.Show(content, media, notification);
+        ShowPill();
         Arrange(swapped);
     }
 
@@ -167,6 +185,7 @@ public sealed partial class IslandContentView : UserControl
     {
         bool playing = _content == IslandContent.Media && _media?.Current?.State == PlaybackState.Playing;
         Compact.SetBouncing(playing && !_expanded && !_hidden && !_reduced && !_settings.ReduceMotion);
+        _widgets?.SetPillClock(_content == IslandContent.Idle && !_expanded && !_hidden);
         Media.SetLive(Media.Visibility == Visibility.Visible && _expanded && !_hidden);
         Clips.SetLive(Clips.Visibility == Visibility.Visible && _expanded && !_hidden);
         Files.SetLive(Files.Visibility == Visibility.Visible && _expanded && !_hidden);

@@ -17,6 +17,8 @@ internal sealed class WidgetsFeature : IDisposable
     private readonly GpuReader _gpu = new();
     private readonly BatteryReader _battery = new();
     private readonly NetworkReader _network = new();
+    private readonly ClockTicker _clock;
+    private bool _pillClock;
     private NetworkSample? _previousNetwork;
     private readonly DispatcherQueueTimer _timer;
     private readonly Dictionary<long, SampleHistory> _gpuHistory = [];
@@ -35,6 +37,8 @@ internal sealed class WidgetsFeature : IDisposable
             Updated?.Invoke();
         });
         _battery.Start();
+        _clock = new ClockTicker(queue);
+        _clock.Tick += () => Updated?.Invoke();
         _timer = queue.CreateTimer();
         _timer.Tick += (_, _) => Sample();
     }
@@ -42,6 +46,8 @@ internal sealed class WidgetsFeature : IDisposable
     public event Action? Updated;
 
     public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(2);
+    public ClockFormat ClockFormat { get; set; }
+    public bool ShowSeconds { get; set; }
 
     public BatteryReading? Battery { get; private set; }
     public NetworkSample? Connection { get; private set; }
@@ -55,12 +61,26 @@ internal sealed class WidgetsFeature : IDisposable
     public IReadOnlyCollection<double> GpuHistory(long luid) =>
         _gpuHistory.TryGetValue(luid, out var history) ? history.Values : [];
 
+    /// <summary>The collapsed pill is showing the time.</summary>
+    public void SetPillClock(bool shown)
+    {
+        if (shown == _pillClock)
+            return;
+        _pillClock = shown;
+        RunClock();
+        if (shown)
+            Updated?.Invoke(); // it may have been away for a while
+    }
+
+    private void RunClock() => _clock.Run(_live || _pillClock, _live && ShowSeconds);
+
     public void SetLive(bool live)
     {
         if (live == _live)
             return;
         _live = live;
         _logger.LogInformation("widgets sampling={Sampling}", live);
+        RunClock();
         if (live)
         {
             // The first load needs two readings, so the second comes quickly.
@@ -86,6 +106,7 @@ internal sealed class WidgetsFeature : IDisposable
         _battery.Dispose();
         _gpu.Dispose();
         _network.Dispose();
+        _clock.Run(false, false);
     }
 
     private async void Sample()
