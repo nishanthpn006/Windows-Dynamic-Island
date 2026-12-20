@@ -26,6 +26,9 @@ internal sealed class ShelfFeature
     /// <summary>Thumbnail choice or contents changed by the settings.</summary>
     public event Action? SettingsChanged;
 
+    /// <summary>The last write to disk failed.</summary>
+    public bool SaveFailed { get; private set; }
+
     public void Apply(IslandSettings settings)
     {
         bool persisted = _settings.ShelfPersist;
@@ -45,10 +48,12 @@ internal sealed class ShelfFeature
                 _store.Save(Shelf.Items);
             else
                 _store.Erase();
+            SaveFailed = false;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             _logger.LogError("The file shelf could not be saved: {Error}", e.GetType().Name);
+            SaveFailed = true;
         }
     }
 }

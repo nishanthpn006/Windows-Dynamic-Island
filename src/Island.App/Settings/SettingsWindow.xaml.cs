@@ -14,13 +14,17 @@ public sealed partial class SettingsWindow : Window
     private readonly SettingsStore _store;
     private readonly ILogger _logger;
     private readonly Action _clearClipboard;
+    private readonly Action _clearShelf;
     private bool _loading;
 
     public SettingsWindow(SettingsStore store, IReadOnlyList<DisplayInfo> displays, NotificationAccess access,
-        Action clearClipboard, ILogger logger)
+        Action clearClipboard, Action clearShelf, ILogger logger)
     {
         _store = store;
         _clearClipboard = clearClipboard;
+        _clearShelf = clearShelf;
+        store.Changed += OnSaved;
+        Closed += (_, _) => store.Changed -= OnSaved;
         _logger = logger;
         InitializeComponent();
         NotificationStatus.Text = access switch
@@ -115,6 +119,17 @@ public sealed partial class SettingsWindow : Window
         }
         _clearClipboard();
         ClearClipboard.Content = "Erase clipboard history";
+    }
+
+    private void OnClearShelf(object sender, RoutedEventArgs e) => _clearShelf();
+
+    /// <summary>The island can turn clipboard history on; without this the next save here would undo it.</summary>
+    private void OnSaved(IslandSettings settings)
+    {
+        bool loading = _loading;
+        _loading = true;
+        ClipboardEnabled.IsOn = settings.ClipboardEnabled;
+        _loading = loading;
     }
 
     private void OnRestoreDefaults(object sender, RoutedEventArgs e)

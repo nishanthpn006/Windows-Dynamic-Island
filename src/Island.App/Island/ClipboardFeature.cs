@@ -15,18 +15,28 @@ internal sealed class ClipboardFeature : IDisposable
     private readonly ClipboardStore _store;
     private Task _writing;
     private IslandSettings _settings = new();
+    private readonly DispatcherQueue _queue;
     private bool _loaded, _disposed;
 
     public ClipboardFeature(string data, ILogger logger, DispatcherQueue queue)
     {
         _logger = logger;
+        _queue = queue;
         _source = new WindowsClipboard(logger);
         _store = new ClipboardStore(Path.Combine(data, "clipboard"), new DpapiProtector());
         _source.Copied += OnCopied;
 
         _writing = Task.Run(() =>
         {
-            var saved = _store.Load();
+            IReadOnlyList<ClipboardEntry> saved = [];
+            try
+            {
+                saved = _store.Load();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                logger.LogError("Clipboard history could not be read: {Error}", e.GetType().Name);
+            }
             queue.TryEnqueue(() =>
             {
                 if (_disposed)
@@ -44,6 +54,10 @@ internal sealed class ClipboardFeature : IDisposable
 
     /// <summary>The saved history has arrived.</summary>
     public event Action? Loaded;
+
+    /// <summary>The last write to disk failed.</summary>
+    public bool SaveFailed { get; private set; }
+    public event Action? SaveFailedChanged;
 
     public void Apply(IslandSettings settings)
     {
@@ -88,12 +102,22 @@ internal sealed class ClipboardFeature : IDisposable
         try
         {
             write();
+            Report(failed: false);
         }
         catch (Exception e)
         {
             _logger.LogError("Clipboard history could not be saved: {Error}", e.GetType().Name);
+            Report(failed: true);
         }
     }, TaskScheduler.Default);
+
+    private void Report(bool failed) => _queue.TryEnqueue(() =>
+    {
+        if (_disposed || failed == SaveFailed)
+            return;
+        SaveFailed = failed;
+        SaveFailedChanged?.Invoke();
+    });
 
     public void Dispose()
     {

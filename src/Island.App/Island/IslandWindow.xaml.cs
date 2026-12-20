@@ -49,7 +49,7 @@ public sealed partial class IslandWindow : Window
     private double _lastFrame, _longestGap;
     private int _frames;
     private bool _animating, _shown;
-    private readonly Spring _height = new();
+    private readonly Spring _height = new(unit: 200); // pixels
 
     public IslandWindow(ILogger<IslandWindow> logger, SettingsStore store, INotificationSource source, DataDirectory data)
     {
@@ -191,6 +191,8 @@ public sealed partial class IslandWindow : Window
     public bool HiddenByUser => _hiddenByUser;
 
     public void ClearClipboard() => _clipboard.Clear();
+
+    public void ClearShelf() => _shelf.Shelf.Clear();
 
     private void TurnOnClipboard()
     {

@@ -71,7 +71,7 @@ public partial class App : Application
         {
             _settingsWindow = new SettingsWindow(
                 _services!.GetRequiredService<SettingsStore>(), _window!.Displays,
-                _services!.GetRequiredService<INotificationSource>().Access, _window.ClearClipboard, logger);
+                _services!.GetRequiredService<INotificationSource>().Access, _window.ClearClipboard, _window.ClearShelf, logger);
             _settingsWindow.Closed += (_, _) =>
             {
                 _settingsWindow = null;

@@ -111,3 +111,44 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(File.Exists(BadFile));
     }
 }
+
+public sealed class Phase3SettingsTests : IDisposable
+{
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "island-tests-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_directory))
+            Directory.Delete(_directory, recursive: true);
+    }
+
+    private IslandSettings Load(string json)
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Path.Combine(_directory, "settings.json"), json);
+        return new SettingsStore(_directory).Load();
+    }
+
+    [Fact]
+    public void A_phase_2_file_loads_with_clipboard_off_and_controls_shown()
+    {
+        var loaded = Load("""{ "Version": 1, "Mode": "Notch", "NotificationSeconds": 7 }""");
+        Assert.False(loaded.ClipboardEnabled);
+        Assert.True(loaded.ShelfPersist && loaded.ShowVolume && loaded.ShowBrightness);
+        Assert.Null(loaded.HiddenShortcuts);
+    }
+
+    [Theory]
+    [InlineData(-4, 10)]
+    [InlineData(100000, 200)]
+    public void Clipboard_limit_is_clamped(int stored, int expected) =>
+        Assert.Equal(expected, Load($$"""{ "ClipboardLimit": {{stored}} }""").ClipboardLimit);
+
+    [Fact]
+    public void Hidden_shortcuts_survive_a_save()
+    {
+        var store = new SettingsStore(_directory);
+        store.Save(new IslandSettings(HiddenShortcuts: ["wifi"]));
+        Assert.Equal(["wifi"], store.Load().HiddenShortcuts!);
+    }
+}

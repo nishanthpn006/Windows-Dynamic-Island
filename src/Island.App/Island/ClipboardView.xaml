@@ -60,6 +60,8 @@
                 <ToggleButton x:Name="Texts" Content="Text" Tag="Text" FontSize="12" Click="OnFilter" />
                 <ToggleButton x:Name="Images" Content="Images" Tag="Image" FontSize="12" Click="OnFilter" />
             </StackPanel>
+            <TextBlock x:Name="Problem" Text="Not saved" FontSize="11" Visibility="Collapsed" HorizontalAlignment="Center"
+                       VerticalAlignment="Center" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
             <Button x:Name="ClearAll" HorizontalAlignment="Right" FontSize="12" Content="Clear all" Click="OnClearAll" />
         </Grid>
     </Grid>

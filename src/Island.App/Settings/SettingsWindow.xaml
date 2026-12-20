@@ -39,6 +39,7 @@
             <TextBlock Text="File shelf" Style="{ThemeResource BodyStrongTextBlockStyle}" />
             <ToggleSwitch x:Name="ShelfPersist" Header="Remember the shelf after restarting" Toggled="OnChanged" />
             <ToggleSwitch x:Name="ShelfThumbnails" Header="Show file pictures and icons" Toggled="OnChanged" />
+            <Button x:Name="ClearShelf" Content="Clear the shelf" Click="OnClearShelf" />
             <TextBlock Text="Quick controls" Style="{ThemeResource BodyStrongTextBlockStyle}" />
             <ToggleSwitch x:Name="ShowVolume" Header="Show volume" Toggled="OnChanged" />
             <ToggleSwitch x:Name="ShowBrightness" Header="Show brightness" Toggled="OnChanged" />

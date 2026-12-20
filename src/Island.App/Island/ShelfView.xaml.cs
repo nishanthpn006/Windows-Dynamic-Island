@@ -48,6 +48,8 @@ public sealed partial class ShelfView : UserControl
         Empty.Visibility = paths.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ClearShelf.IsEnabled = paths.Count > 0;
         ClearShelf.Content = _confirming ? "Confirm clear" : "Clear";
+        if (_feature.SaveFailed)
+            Status.Text = "The shelf could not be saved.";
         List.ItemsSource = paths.Select(p => new ShelfRow(p, null, null, null)).ToList();
 
         bool pictures = _feature.Thumbnails;

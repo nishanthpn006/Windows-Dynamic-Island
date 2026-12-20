@@ -32,6 +32,8 @@ public sealed partial class ClipboardView : UserControl
         _feature = feature;
         feature.History.Changed += Show;
         feature.Loaded += Show;
+        feature.SaveFailedChanged += () =>
+            Problem.Visibility = feature.SaveFailed ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public void SetEnabled(bool enabled)
