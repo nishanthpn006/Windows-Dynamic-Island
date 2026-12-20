@@ -31,11 +31,12 @@ public partial class App : Application
             return;
         }
 
-        string data = DataDirectory(Environment.GetCommandLineArgs());
+        string data = FindDataDirectory(Environment.GetCommandLineArgs());
         var log = new RollingFileLog(Path.Combine(data, "logs"));
         _services = new ServiceCollection()
             .AddLogging(builder => builder.SetMinimumLevel(LogLevel.Information).AddProvider(new FileLoggerProvider(log)))
             .AddSingleton(new SettingsStore(data))
+            .AddSingleton(new DataDirectory(data))
             .AddSingleton(services => Notifications(
                 Environment.GetCommandLineArgs(), data, services.GetRequiredService<ILogger<App>>()))
             .AddSingleton<IslandWindow>()
@@ -70,7 +71,7 @@ public partial class App : Application
         {
             _settingsWindow = new SettingsWindow(
                 _services!.GetRequiredService<SettingsStore>(), _window!.Displays,
-                _services!.GetRequiredService<INotificationSource>().Access, logger);
+                _services!.GetRequiredService<INotificationSource>().Access, _window.ClearClipboard, logger);
             _settingsWindow.Closed += (_, _) =>
             {
                 _settingsWindow = null;
@@ -92,7 +93,7 @@ public partial class App : Application
                 : new UnavailableNotificationSource(NotificationAccess.NeedsPackageIdentity);
 
     /// <summary><c>--data-dir</c> redirects everything the app writes, for tests.</summary>
-    private static string DataDirectory(string[] args)
+    private static string FindDataDirectory(string[] args)
     {
         int index = Array.IndexOf(args, "--data-dir");
         return index >= 0 && index + 1 < args.Length

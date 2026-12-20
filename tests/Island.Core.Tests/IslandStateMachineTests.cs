@@ -117,3 +117,52 @@ public class IslandStateMachineTests
         Assert.Equal(IslandState.Expanded, After(PointerEntered, OpenDelayElapsed).Handle(CloseDelayElapsed).State);
     }
 }
+
+public class HeldIslandTests
+{
+    private static IslandStateMachine Held()
+    {
+        var machine = new IslandStateMachine();
+        machine.Handle(IslandInput.Hold);
+        return machine;
+    }
+
+    [Fact]
+    public void Hold_opens_a_closed_island() => Assert.Equal(IslandState.Expanded, Held().State);
+
+    [Theory]
+    [InlineData(IslandInput.PointerExited)]
+    [InlineData(IslandInput.EndPeek)]
+    [InlineData(IslandInput.CloseDelayElapsed)]
+    public void Held_island_stays_open(IslandInput input) => Assert.True(Held().Handle(input).Expanded);
+
+    [Fact]
+    public void After_release_leaving_closes_again()
+    {
+        var machine = Held();
+        machine.Handle(IslandInput.Release);
+        Assert.Equal(IslandState.ClosePending, machine.Handle(IslandInput.PointerExited).State);
+    }
+
+    [Theory]
+    [InlineData(IslandInput.Dismiss)]
+    [InlineData(IslandInput.Suppress)]
+    public void Dismiss_and_suppress_end_the_hold(IslandInput input)
+    {
+        var machine = Held();
+        Assert.False(machine.Handle(input).Expanded);
+        machine.Handle(IslandInput.Restore);
+        machine.Handle(IslandInput.TogglePin);
+        machine.Handle(IslandInput.TogglePin);
+        Assert.Equal(IslandState.ClosePending, machine.Handle(IslandInput.PointerExited).State);
+    }
+
+    [Fact]
+    public void Hold_keeps_a_pinned_island_pinned()
+    {
+        var machine = new IslandStateMachine();
+        machine.Handle(IslandInput.TogglePin);
+        machine.Handle(IslandInput.Hold);
+        Assert.Equal(IslandState.Pinned, machine.State);
+    }
+}

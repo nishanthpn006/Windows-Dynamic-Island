@@ -36,6 +36,8 @@ public sealed partial class IslandWindow : Window
     private readonly INotificationSource _source;
     private readonly NotificationQueue _notifications;
     private readonly Coordinator _coordinator;
+    private readonly ClipboardFeature _clipboard;
+    private readonly SettingsStore _store;
     private bool _suppressed, _hiddenByUser;
     private readonly Stopwatch _clock = new();
     private IslandSettings _settings;
@@ -44,10 +46,11 @@ public sealed partial class IslandWindow : Window
     private int _frames;
     private bool _animating, _shown;
 
-    public IslandWindow(ILogger<IslandWindow> logger, SettingsStore store, INotificationSource source)
+    public IslandWindow(ILogger<IslandWindow> logger, SettingsStore store, INotificationSource source, DataDirectory data)
     {
         _logger = logger;
         _settings = store.Load();
+        _store = store;
         _source = source;
         InitializeComponent();
         _window = new IslandWindowInterop(this);
@@ -76,6 +79,15 @@ public sealed partial class IslandWindow : Window
         _coordinator = new Coordinator(_controller, _notifications, mediaPeek, PointerInside);
         Body.Attach(_media, _notifications);
         Body.QuitRequested += Close;
+        _clipboard = new ClipboardFeature(data.Path, logger, DispatcherQueue);
+        Body.Clipboard.Attach(_clipboard);
+        Body.Clipboard.TurnOnRequested += TurnOnClipboard;
+        Body.HeightChanged += () =>
+        {
+            Apply();
+            UpdateRegion();
+        };
+        HoldWhileTyping(Body.Clipboard.SearchBox);
         _media.Changed += () =>
         {
             Body.Refresh(_settings); // first, so an opening island already holds the new content
@@ -126,6 +138,7 @@ public sealed partial class IslandWindow : Window
             Body.Stop();
             mediaPeek.Cancel();
             source.Dispose();
+            _clipboard.Dispose();
             _notifications.Clear();
             _media.Dispose();
             CompositionTarget.Rendering -= OnFrame;
@@ -154,6 +167,8 @@ public sealed partial class IslandWindow : Window
             _notifications.Clear();
         _media.SetEnabled(settings.MediaEnabled);
         _source.SetEnabled(settings.NotificationsEnabled);
+        _clipboard.Apply(settings);
+        Body.Clipboard.SetEnabled(settings.ClipboardEnabled);
         RefreshBody();
         if (_shown)
         {
@@ -166,6 +181,37 @@ public sealed partial class IslandWindow : Window
     }
 
     public bool HiddenByUser => _hiddenByUser;
+
+    public void ClearClipboard() => _clipboard.Clear();
+
+    private void TurnOnClipboard()
+    {
+        try
+        {
+            _store.Save(_settings with { ClipboardEnabled = true });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(e, "Settings could not be saved");
+        }
+    }
+
+    /// <summary>The island never takes the keyboard by itself; clicking a text box asks for it.</summary>
+    private void HoldWhileTyping(Microsoft.UI.Xaml.Controls.TextBox box)
+    {
+        box.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) =>
+        {
+            _window.TakeFocus();
+            box.Focus(FocusState.Pointer);
+        }), true);
+        box.GotFocus += (_, _) => _controller.Send(IslandInput.Hold);
+        box.LostFocus += (_, _) => _controller.Send(IslandInput.Release);
+        Activated += (_, e) =>
+        {
+            if (e.WindowActivationState == WindowActivationState.Deactivated)
+                _controller.Send(IslandInput.Release);
+        };
+    }
 
     public IReadOnlyList<DisplayInfo> Displays => _displays.Displays;
 
@@ -233,7 +279,8 @@ public sealed partial class IslandWindow : Window
 
     /// <summary>Full size while open or moving, so nothing is clipped mid-transition.</summary>
     private PixelRect CurrentRegion() => IslandLayout.Region(
-        IslandLayout.Shape(_settings.Mode, _controller.Expanded || _animating ? 1 : 0), _window.Bounds, _window.Scale);
+        IslandLayout.Shape(_settings.Mode, _controller.Expanded || _animating ? 1 : 0, Body.ExpandedHeight),
+        _window.Bounds, _window.Scale);
 
     private void UpdateRegion() => _window.SetInteractiveRegion(CurrentRegion());
 
@@ -279,6 +326,7 @@ public sealed partial class IslandWindow : Window
     private void OnStateChanged(IslandState state)
     {
         _logger.LogInformation("state={State}", state);
+        Body.SetPeeking(state == IslandState.Peeking);
         // A card stays while the pointer is on the island.
         _notifications.Hold(state is IslandState.Expanded);
         if (state is IslandState.Expanded or IslandState.ClosePending)
@@ -348,7 +396,7 @@ public sealed partial class IslandWindow : Window
 
     private void Apply()
     {
-        var shape = IslandLayout.Shape(_settings.Mode, _animator.Progress);
+        var shape = IslandLayout.Shape(_settings.Mode, _animator.Progress, Body.ExpandedHeight);
         Pill.Width = shape.Width;
         Pill.Height = shape.Height;
         Pill.Margin = new Thickness(0, shape.TopGap, 0, 0);

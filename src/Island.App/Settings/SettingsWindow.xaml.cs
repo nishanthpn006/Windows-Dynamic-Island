@@ -12,11 +12,14 @@ public sealed partial class SettingsWindow : Window
 {
     private readonly SettingsStore _store;
     private readonly ILogger _logger;
+    private readonly Action _clearClipboard;
     private bool _loading;
 
-    public SettingsWindow(SettingsStore store, IReadOnlyList<DisplayInfo> displays, NotificationAccess access, ILogger logger)
+    public SettingsWindow(SettingsStore store, IReadOnlyList<DisplayInfo> displays, NotificationAccess access,
+        Action clearClipboard, ILogger logger)
     {
         _store = store;
+        _clearClipboard = clearClipboard;
         _logger = logger;
         InitializeComponent();
         NotificationStatus.Text = access switch
@@ -73,12 +76,28 @@ public sealed partial class SettingsWindow : Window
         NotificationSeconds.Value = settings.NotificationSeconds;
         NotificationShows.ItemsSource = new[] { "Open the island", "Stay compact" };
         NotificationShows.SelectedIndex = (int)settings.NotificationDisplay;
+        ClipboardEnabled.IsOn = settings.ClipboardEnabled;
+        ClipboardText.IsOn = settings.ClipboardText;
+        ClipboardImages.IsOn = settings.ClipboardImages;
+        ClipboardExcludeSensitive.IsOn = settings.ClipboardExcludeSensitive;
+        ClipboardLimit.Value = settings.ClipboardLimit;
         _loading = false;
     }
 
     private void OnChanged(object sender, RoutedEventArgs e) => Save();
 
     private void OnNumberChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => Save();
+
+    private void OnClearClipboard(object sender, RoutedEventArgs e)
+    {
+        if ((string)ClearClipboard.Content == "Erase clipboard history")
+        {
+            ClearClipboard.Content = "Confirm: erase everything";
+            return;
+        }
+        _clearClipboard();
+        ClearClipboard.Content = "Erase clipboard history";
+    }
 
     private void OnRestoreDefaults(object sender, RoutedEventArgs e)
     {
@@ -110,7 +129,12 @@ public sealed partial class SettingsWindow : Window
                 NotificationsEnabled: NotificationsEnabled.IsOn,
                 NotificationSeconds: Number(NotificationSeconds, 5),
                 NotificationPreviews: NotificationPreviews.IsOn,
-                NotificationDisplay: (NotificationDisplay)NotificationShows.SelectedIndex));
+                NotificationDisplay: (NotificationDisplay)NotificationShows.SelectedIndex,
+                ClipboardEnabled: ClipboardEnabled.IsOn,
+                ClipboardText: ClipboardText.IsOn,
+                ClipboardImages: ClipboardImages.IsOn,
+                ClipboardLimit: Number(ClipboardLimit, 50),
+                ClipboardExcludeSensitive: ClipboardExcludeSensitive.IsOn));
             Error.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
