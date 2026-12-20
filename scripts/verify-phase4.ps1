@@ -85,6 +85,10 @@ try {
     "      seen: $($texts -join ' | ')"
     $os = Get-CimInstance Win32_OperatingSystem
     $total = '{0:0.0} GB' -f ($os.TotalVisibleMemorySize / 1MB)
+    Add-Type -AssemblyName System.Windows.Forms
+    $battery = [Windows.Forms.SystemInformation]::PowerStatus
+    $level = '{0}%' -f [int]($battery.BatteryLifePercent * 100)
+    Check 'battery matches Windows' (($texts -join '|') -match "Battery\|$level\|") $level
     Check 'CPU shows a percentage' (($texts -join '|') -match 'CPU\|\d+%')
     Check 'memory total matches Windows' ([bool]($texts -match [regex]::Escape($total))) $total
     foreach ($gpu in Get-CimInstance Win32_VideoController) { Check "lists $($gpu.Name)" ($texts -contains $gpu.Name) }

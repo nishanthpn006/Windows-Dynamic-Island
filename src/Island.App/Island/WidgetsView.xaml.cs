@@ -1,3 +1,4 @@
+using BatteryRules = Island.Core.Widgets.Battery;
 using Island.Core.Widgets;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -9,7 +10,7 @@ public sealed partial class WidgetsView : UserControl
 {
     private readonly Dictionary<(WidgetKind, long), WidgetCard> _cards = [];
     private WidgetsFeature? _feature;
-    private List<WidgetItem> _items = [new(WidgetKind.Cpu), new(WidgetKind.Memory), new(WidgetKind.Gpu, Expanded: true)];
+    private List<WidgetItem> _items = [new(WidgetKind.Cpu), new(WidgetKind.Memory), new(WidgetKind.Gpu, Expanded: true), new(WidgetKind.Battery)];
     private string _layout = "";
 
     public WidgetsView() => InitializeComponent();
@@ -55,6 +56,13 @@ public sealed partial class WidgetsView : UserControl
                     : $"{Format.Gigabytes(memory.Used)} of {Format.Gigabytes(memory.Total)}";
                 Card(item.Kind, "Memory").Show("Memory", Format.Percent(memory?.Percent), detail, memory?.Percent,
                     item.Expanded ? feature.MemoryHistory.Values : null);
+                break;
+            case WidgetKind.Battery:
+                var battery = feature.Battery;
+                Card(item.Kind, "Battery").Show("Battery",
+                    battery is null ? Format.Unavailable : battery.Present ? Format.Percent(battery.Percent) : "None",
+                    battery is null ? "" : BatteryRules.Describe(battery), battery?.Percent,
+                    warning: BatteryRules.IsLow(battery));
                 break;
             case WidgetKind.Gpu:
                 if (feature.Gpus.Count == 0)

@@ -15,6 +15,7 @@ internal sealed class WidgetsFeature : IDisposable
 
     private readonly ILogger _logger;
     private readonly GpuReader _gpu = new();
+    private readonly BatteryReader _battery = new();
     private readonly DispatcherQueueTimer _timer;
     private readonly Dictionary<long, SampleHistory> _gpuHistory = [];
     private CpuTimes? _previousCpu;
@@ -24,6 +25,14 @@ internal sealed class WidgetsFeature : IDisposable
     public WidgetsFeature(ILogger logger, DispatcherQueue queue)
     {
         _logger = logger;
+        // Followed all the time: the collapsed pill warns about a low battery.
+        Battery = BatteryReader.Read();
+        _battery.Changed += () => queue.TryEnqueue(() =>
+        {
+            Battery = BatteryReader.Read();
+            Updated?.Invoke();
+        });
+        _battery.Start();
         _timer = queue.CreateTimer();
         _timer.Tick += (_, _) => Sample();
     }
@@ -32,6 +41,7 @@ internal sealed class WidgetsFeature : IDisposable
 
     public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(2);
 
+    public BatteryReading? Battery { get; private set; }
     public double? Cpu { get; private set; }
     public MemoryReading? Memory { get; private set; }
     public IReadOnlyList<GpuReading> Gpus { get; private set; } = [];
@@ -68,6 +78,7 @@ internal sealed class WidgetsFeature : IDisposable
     {
         _live = false;
         _timer.Stop();
+        _battery.Dispose();
         _gpu.Dispose();
     }
 
