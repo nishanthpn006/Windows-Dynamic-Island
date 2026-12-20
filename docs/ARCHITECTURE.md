@@ -162,8 +162,18 @@ The paths are kept in `shelf.json`, which is not encrypted.
 ## Quick controls
 Volume and mute use Core Audio and follow changes made elsewhere while the tab is
 visible. Brightness uses DDC/CI, or the laptop panel driver (`\\.\LCD`) when the
-island is on the primary display. The buttons below open parts of Windows and
-show no on or off state, because the app does not change those settings.
+island is on the primary display, and is re-read when Windows reports that the
+panel's level changed.
+
+| Control | How | Changes made elsewhere |
+|---|---|---|
+| Wi-Fi, Bluetooth | `Windows.Devices.Radios` | `Radio.StateChanged` |
+| Power mode | `PowerSetUserConfigured{AC,DC}PowerMode` | re-read every 2 s while visible (Windows sends nothing) |
+| Do not disturb | read only: `ToastNotificationManagerForUser.NotificationMode` | `NotificationModeChanged` |
+| Energy saver | read only: `PowerManager.EnergySaverStatus` | its event |
+| Night light, Airplane mode | no supported API, no state shown | none |
+
+Controls that cannot be switched open the matching page of Settings.
 
 ## Widgets
 Arithmetic and formatting are in Core (`Widgets/`, `Weather/`); Windows readings

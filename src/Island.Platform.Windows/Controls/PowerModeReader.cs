@@ -4,8 +4,8 @@ using Island.Core.Controls;
 namespace Island.Platform.Windows.Controls;
 
 /// <summary>
-/// The power mode chosen in Windows Settings, for the power source in use. Read only: choosing it is
-/// left to Settings. Null on a Windows that cannot say.
+/// The Windows power mode for the power source in use, read and set through the documented power API
+/// (Windows 11). Windows treats it as a preference and may override it, as energy saver does.
 /// </summary>
 public static class PowerModeReader
 {
@@ -26,6 +26,23 @@ public static class PowerModeReader
         }
     }
 
+    /// <returns>False if Windows refused.</returns>
+    public static bool Set(PowerMode mode)
+    {
+        try
+        {
+            if (!GetSystemPowerStatus(out var status))
+                return false;
+            var id = PowerModes.IdOf(mode);
+            return (status.AcLineStatus == 0 ? PowerSetUserConfiguredDCPowerMode(in id)
+                : PowerSetUserConfiguredACPowerMode(in id)) == 0;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct PowerStatus
     {
@@ -34,6 +51,10 @@ public static class PowerModeReader
     }
 
     [DllImport("kernel32.dll")] private static extern bool GetSystemPowerStatus(out PowerStatus status);
+
+    [DllImport("powrprof.dll")] private static extern uint PowerSetUserConfiguredACPowerMode(in Guid mode);
+
+    [DllImport("powrprof.dll")] private static extern uint PowerSetUserConfiguredDCPowerMode(in Guid mode);
 
     [DllImport("powrprof.dll")] private static extern uint PowerGetUserConfiguredACPowerMode(out Guid mode);
 

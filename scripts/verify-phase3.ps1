@@ -296,7 +296,7 @@ try {
     }
     Snap 'controls'
     if (-not $settingsWasOpen) {
-        $e = Find-All ([Windows.Automation.AutomationElement]::NameProperty) 'Open Wi-Fi' | Select-Object -First 1
+        $e = Find-All ([Windows.Automation.AutomationElement]::NameProperty) 'Open Night light' | Select-Object -First 1
         Click-On $e; Wait 3000
         Check 'shortcut opens Windows Settings' ([bool](Get-Process SystemSettings -ErrorAction SilentlyContinue))
         'Windows Settings was left open.'

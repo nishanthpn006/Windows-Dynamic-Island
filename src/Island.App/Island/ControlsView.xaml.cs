@@ -11,12 +11,14 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using RadioKind = global::Windows.Devices.Radios.RadioKind;
 
 namespace Island.App.Island;
 
 /// <summary>
-/// Volume and brightness are changed here. The cards beside them open parts of Windows; only Wi-Fi,
-/// Bluetooth, mute, battery and the power mode show a state, because only those can be read.
+/// Volume, brightness, mute, Wi-Fi, Bluetooth and the power mode are changed here. Windows offers apps no
+/// way to switch Night light, Airplane mode, Do not disturb or energy saver, so those open Settings; a
+/// state is shown only where Windows reports one.
 /// </summary>
 public sealed partial class ControlsView : UserControl
 {
@@ -33,6 +35,13 @@ public sealed partial class ControlsView : UserControl
     private readonly Button[] _modes = new Button[3];
     private readonly Button _batteryTile;
     private readonly TextBlock _batteryTitle = new(), _batteryState = State();
+    private readonly RadioControl _radios = new();
+    private readonly DoNotDisturbReader _quiet = new();
+    private readonly PowerWatch _power = new();
+    private readonly Dictionary<RadioKind, bool> _turning = [];
+    private bool _radiosRead;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _modeCheck;
+    private const string NoBrightness = "Brightness cannot be changed from here on this display.";
 
     public ControlsView()
     {
@@ -44,6 +53,25 @@ public sealed partial class ControlsView : UserControl
         _batteryTile = Tile(new FontIcon { Glyph = "\uE83F", FontSize = 13 }, "Battery", _batteryState, _batteryTitle);
         _batteryTile.Click += (_, _) => Open("ms-settings:powersleep", "power settings");
         AutomationProperties.SetName(_batteryTile, "Open battery settings");
+        AutomationProperties.SetAutomationId(_batteryTile, "BatteryTile");
+        ToolTipService.SetToolTip(_batteryTile, "Windows has no way for apps to switch energy saver. Opens Settings");
+        // Windows tells no one when the power mode changes, so look while the row can be seen.
+        _modeCheck = DispatcherQueue.CreateTimer();
+        _modeCheck.Interval = TimeSpan.FromSeconds(2);
+        _modeCheck.Tick += (_, _) =>
+        {
+            var mode = PowerModeReader.Read();
+            if (mode != _markedMode)
+                MarkMode(mode);
+        };
+        _radios.Changed += () => OnScreen(() => { _radiosRead = true; MarkRadios(); });
+        _quiet.Changed += () => OnScreen(MarkQuiet);
+        _power.PowerChanged += () => OnScreen(ReadPower);
+        _power.BrightnessChanged += () => OnScreen(() =>
+        {
+            if (!IsDragging)
+                ReadBrightness();
+        });
         AddModes();
         PaintLevels();
 
@@ -90,8 +118,8 @@ public sealed partial class ControlsView : UserControl
         ShortcutPanel.Children.Add(_batteryTile);
         foreach (var shortcut in shortcuts.Where(x => !first.Contains(x.Id)))
             ShortcutPanel.Children.Add(ButtonFor(shortcut));
-        if (_live)
-            ReadRadios();
+        MarkRadios();
+        MarkQuiet();
 
         static Visibility Visible(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -105,23 +133,112 @@ public sealed partial class ControlsView : UserControl
         IsDragging = false;
         if (live)
         {
+            _power.Start();
+            _modeCheck.Start();
+            _quiet.Start();
+            _ = _radios.StartAsync();
+            Say(null);
             ReadBrightness();
-            ReadRadios();
-            ReadBattery();
-            MarkMode(PowerModeReader.Read());
+            ReadPower();
+            MarkQuiet();
+        }
+        else
+        {
+            _power.Stop();
+            _modeCheck.Stop();
+            _quiet.Stop();
+            _radios.Stop();
         }
     }
+
+    /// <summary>Windows reports changes from its own threads, and may do so after the panel is gone.</summary>
+    private void OnScreen(Action update) => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (_live)
+            update();
+    });
+
+    private void ReadPower()
+    {
+        ReadBattery();
+        MarkMode(PowerModeReader.Read());
+    }
+
+    private static RadioKind? RadioFor(string id) => id switch
+    {
+        "wifi" => RadioKind.WiFi,
+        "bluetooth" => RadioKind.Bluetooth,
+        _ => null,
+    };
 
     private Button ButtonFor(Shortcut shortcut)
     {
         var state = State();
-        // Only Wi-Fi and Bluetooth can be read; the rest just open the part of Windows that has the switch.
-        state.Text = shortcut.Id is "wifi" or "bluetooth" ? "…" : "Open ↗";
         var button = Tile(shortcut.Glyph, shortcut.Label, state);
-        AutomationProperties.SetName(button, "Open " + shortcut.Label);
-        button.Click += (_, _) => Open(shortcut.Target, shortcut.Label);
+        AutomationProperties.SetAutomationId(button, "Tile_" + shortcut.Id);
+        if (RadioFor(shortcut.Id) is { } kind)
+        {
+            button.Click += (_, _) => ToggleRadio(kind, shortcut);
+        }
+        else
+        {
+            // Settings and Task Manager are places to go, not switches.
+            state.Text = shortcut.Id is "settings" or "taskmanager" ? "Open ↗" : "Settings ↗";
+            AutomationProperties.SetName(button, "Open " + shortcut.Label);
+            if (shortcut.Id is "nightlight" or "airplane" or "dnd")
+                ToolTipService.SetToolTip(button, "Windows has no way for apps to switch this. Opens Settings");
+            button.Click += (_, _) => Open(shortcut.Target, shortcut.Label);
+        }
         _tiles[shortcut.Id] = (button, state);
         return button;
+    }
+
+    private void MarkRadios()
+    {
+        foreach (var (id, tile) in _tiles)
+        {
+            if (RadioFor(id) is not { } kind)
+                continue;
+            bool? on = _radios.IsOn(kind);
+            bool? turning = _turning.TryGetValue(kind, out bool wanted) ? wanted : null;
+            string label = Shortcuts.All.First(x => x.Id == id).Label;
+            tile.State.Text = _radiosRead ? SwitchText.For(on, turning) : "…";
+            tile.Tile.IsEnabled = on is not null && turning is null;
+            Light(tile.Tile, on == true);
+            AutomationProperties.SetName(tile.Tile, $"{label}, {tile.State.Text}");
+        }
+    }
+
+    private void MarkQuiet()
+    {
+        if (!_tiles.TryGetValue("dnd", out var tile))
+            return;
+        bool? on = _quiet.IsOn;
+        tile.State.Text = on is null ? "Settings ↗" : on.Value ? "On ↗" : "Off ↗";
+        Light(tile.Tile, on == true);
+        AutomationProperties.SetHelpText(tile.Tile, on is null ? "" : on.Value ? "On" : "Off");
+    }
+
+    private async void ToggleRadio(RadioKind kind, Shortcut shortcut)
+    {
+        // One change at a time: the button is also disabled until Windows has answered.
+        if (_turning.ContainsKey(kind) || _radios.IsOn(kind) is not { } on)
+            return;
+        _turning[kind] = !on;
+        Say(null);
+        MarkRadios();
+        var result = await _radios.SetAsync(kind, !on);
+        _turning.Remove(kind);
+        MarkRadios(); // shows what the radio now reports, not what was asked for
+        if (result == RadioResult.Failed)
+        {
+            Say($"{shortcut.Label} could not be switched.");
+        }
+        else if (result == RadioResult.Denied)
+        {
+            Say($"Windows did not allow {shortcut.Label} to be switched here.");
+            Open(shortcut.Target, shortcut.Label);
+        }
     }
 
     private static TextBlock State() => new() { FontSize = 11, Opacity = 0.75 };
@@ -163,7 +280,7 @@ public sealed partial class ControlsView : UserControl
 
     private void AddModes()
     {
-        string[] labels = ["Battery saver", "Balanced", "Performance"];
+        string[] labels = ["Efficiency", "Balanced", "Performance"];
         for (int i = 0; i < labels.Length; i++)
         {
             var mode = new Button
@@ -172,17 +289,31 @@ public sealed partial class ControlsView : UserControl
                 HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
                 CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(0),
             };
-            // A highlight only: choosing the mode happens in Windows Settings.
-            ToolTipService.SetToolTip(mode, "Change the power mode in Windows Settings");
-            mode.Click += (_, _) => Open("ms-settings:powersleep", "power settings");
+            var wanted = (PowerMode)i;
+            ToolTipService.SetToolTip(mode, "Set the Windows power mode");
+            AutomationProperties.SetAutomationId(mode, "Mode_" + wanted);
+            mode.Click += (_, _) => SetMode(wanted);
             Grid.SetColumn(mode, i);
             PowerRow.Children.Add(_modes[i] = mode);
         }
         MarkMode(null);
     }
 
+    private void SetMode(PowerMode wanted)
+    {
+        bool accepted = PowerModeReader.Set(wanted);
+        MarkMode(PowerModeReader.Read());
+        Say(!accepted ? "Windows did not change the power mode."
+            : PowerWatch.EnergySaverOn && wanted != PowerMode.Saver
+                ? "Energy saver keeps Windows efficient until it is off."
+                : null);
+    }
+
+    private PowerMode? _markedMode;
+
     private void MarkMode(PowerMode? current)
     {
+        _markedMode = current;
         for (int i = 0; i < _modes.Length; i++)
         {
             bool on = current == (PowerMode)i;
@@ -193,7 +324,7 @@ public sealed partial class ControlsView : UserControl
             // The button's own hover and press colors would hide the highlight.
             _modes[i].Resources["ButtonBackgroundPointerOver"] = on ? back : Token("IslandTileHoverBrush");
             _modes[i].Resources["ButtonForegroundPointerOver"] = on ? ink : new SolidColorBrush(Microsoft.UI.Colors.White);
-            AutomationProperties.SetName(_modes[i], $"Power mode {_modes[i].Content}{(on ? ", current" : "")}. Opens Windows Settings");
+            AutomationProperties.SetName(_modes[i], $"Power mode {_modes[i].Content}{(on ? ", current" : "")}");
         }
     }
 
@@ -205,7 +336,10 @@ public sealed partial class ControlsView : UserControl
         if (!present)
             return;
         _batteryTitle.Text = battery!.Percent is { } percent ? $"{percent}%" : "Battery";
-        _batteryState.Text = battery.Charging ? "Charging" : battery.OnExternalPower ? "Plugged in" : "On battery";
+        bool saver = PowerWatch.EnergySaverOn;
+        _batteryState.Text = (saver ? "Saver on" : battery.Charging ? "Charging"
+            : battery.OnExternalPower ? "Plugged in" : "On battery") + " ↗";
+        Light(_batteryTile, saver);
         if (_batteryTile.Content is StackPanel { Children: [Border { Child: FontIcon icon }, ..] })
             icon.Foreground = Token(global::Island.Core.Widgets.Battery.IsLow(battery) ? "IslandBarBrush" : "IslandGoodBrush");
     }
@@ -219,24 +353,6 @@ public sealed partial class ControlsView : UserControl
         VolumeIcon.Foreground = Token(Volume.Value >= 18 ? "IslandInkBrush" : "IslandBarBrush");
 
         static void Paint(TextBlock text, bool covered) => text.Foreground = Token(covered ? "IslandInkBrush" : "IslandBarBrush");
-    }
-
-    private async void ReadRadios()
-    {
-        var (wifi, bluetooth) = await RadioStates.ReadAsync();
-        if (!_live)
-            return;
-        Mark("wifi", wifi);
-        Mark("bluetooth", bluetooth);
-
-        void Mark(string id, bool? on)
-        {
-            if (!_tiles.TryGetValue(id, out var tile))
-                return;
-            tile.State.Text = on is null ? "Open ↗" : on.Value ? "On" : "Off";
-            Light(tile.Tile, on == true);
-            AutomationProperties.SetHelpText(tile.Tile, on is null ? "" : tile.State.Text);
-        }
     }
 
     private void Open(string target, string label)
@@ -290,7 +406,10 @@ public sealed partial class ControlsView : UserControl
         _writing = false;
         BrightnessText.Text = percent is null ? "" : $"{percent}%";
         PaintLevels();
-        Say(percent is null ? "Brightness cannot be changed from here on this display." : null);
+        if (percent is null)
+            Say(NoBrightness);
+        else if (Note.Text == NoBrightness)
+            Say(null);
     }
 
     private async void OnBrightnessChanged(object sender, RangeBaseValueChangedEventArgs e)
