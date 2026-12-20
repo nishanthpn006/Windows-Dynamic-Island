@@ -11,6 +11,8 @@ public interface IDelayScheduler
 public sealed class IslandController(IDelayScheduler scheduler)
 {
     public static readonly TimeSpan OpenDelay = TimeSpan.FromMilliseconds(80);
+    /// <summary>Used while the closed island has a clock to show, which opening at once would cover.</summary>
+    public static readonly TimeSpan ClockDelay = TimeSpan.FromMilliseconds(600);
     public static readonly TimeSpan CloseDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly IslandStateMachine _machine = new();
@@ -19,6 +21,9 @@ public sealed class IslandController(IDelayScheduler scheduler)
     public event Action<bool>? ExpandedChanged;
 
     public IslandState State => _machine.State;
+
+    /// <summary>How long the pointer rests on a closed island before it opens.</summary>
+    public TimeSpan HoverDelay { get; set; } = OpenDelay;
 
     /// <summary>Raised on every state change, including ones that leave the island open.</summary>
     public event Action<IslandState>? StateChanged;
@@ -33,7 +38,7 @@ public sealed class IslandController(IDelayScheduler scheduler)
         switch (transition.Delay)
         {
             case DelayRequest.StartOpen:
-                scheduler.Start(OpenDelay, () => Send(IslandInput.OpenDelayElapsed));
+                scheduler.Start(HoverDelay, () => Send(IslandInput.OpenDelayElapsed));
                 break;
             case DelayRequest.StartClose:
                 scheduler.Start(CloseDelay, () => Send(IslandInput.CloseDelayElapsed));

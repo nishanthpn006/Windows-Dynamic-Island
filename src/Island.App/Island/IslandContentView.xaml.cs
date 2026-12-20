@@ -29,6 +29,7 @@ public sealed partial class IslandContentView : UserControl
     private readonly ImageBytes _backdrop;
     private readonly TabSelection _tabs = new();
     private bool _expanded, _hidden, _reduced, _busy;
+    private bool _hovering;
     private IslandSettings _settings = new();
 
     public IslandContentView()
@@ -126,13 +127,32 @@ public sealed partial class IslandContentView : UserControl
         widgets.Updated += ShowPill;
     }
 
+    /// <summary>The closed island has a clock that pointing at it reveals.</summary>
+    public bool HasClock => _content == IslandContent.Idle && _settings.Widgets.ClockInPill;
+
+    /// <summary>Null when not recording.</summary>
+    public void ShowRecording(string? elapsed)
+    {
+        Compact.ShowRecording(elapsed);
+        Launch.ShowRecording(elapsed);
+    }
+
+    /// <summary>The pointer is resting on the closed island.</summary>
+    public void SetHovering(bool hovering)
+    {
+        if (hovering == _hovering)
+            return;
+        _hovering = hovering;
+        Compact.RevealClock(hovering, animate: !_reduced && !_settings.ReduceMotion);
+        UpdateActivity();
+    }
+
     private void ShowPill()
     {
         bool idle = _content == IslandContent.Idle;
         var battery = _widgets?.Battery;
         Compact.ShowIdle(
-            idle && _settings.Widgets.ClockInPill
-                ? ClockText.Time(DateTime.Now, _settings.Widgets.ClockFormat, seconds: false) : null,
+            HasClock ? ClockText.Time(DateTime.Now, _settings.Widgets.ClockFormat, seconds: false) : null,
             idle && _settings.Widgets.BatteryWarning && BatteryRules.IsLow(battery) ? Format.Percent(battery!.Percent) : null);
     }
 
@@ -235,7 +255,7 @@ public sealed partial class IslandContentView : UserControl
     {
         bool playing = _content == IslandContent.Media && _media?.Current?.State == PlaybackState.Playing;
         Compact.SetBouncing(playing && !_expanded && !_hidden && !_reduced && !_settings.ReduceMotion);
-        _widgets?.SetPillClock(_content == IslandContent.Idle && !_expanded && !_hidden && _settings.Widgets.ClockInPill);
+        _widgets?.SetPillClock(HasClock && _hovering && !_expanded && !_hidden); // only a clock in view ticks
         bool media = Media.Visibility == Visibility.Visible && _expanded && !_hidden;
         bool controls = Controls.Visibility == Visibility.Visible && _expanded && !_hidden;
         bool sound = Sound.Visibility == Visibility.Visible && _expanded && !_hidden;

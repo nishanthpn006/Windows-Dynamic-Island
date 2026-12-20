@@ -15,6 +15,7 @@ public sealed partial class CompactView : UserControl
     private static readonly double[] Heights = [0.35, 0.9, 0.55, 1, 0.45, 0.75, 0.3, 0.85];
     private readonly DispatcherQueueTimer _bounce;
     private int _step;
+    private bool _media, _lowBattery, _recording;
 
     public CompactView()
     {
@@ -30,7 +31,8 @@ public sealed partial class CompactView : UserControl
         bool isMedia = content == IslandContent.Media;
         ArtworkFrame.Visibility = content == IslandContent.Idle ? Visibility.Collapsed : Visibility.Visible;
         Glyph.Glyph = isMedia ? "\uE8D6" : "\uEA8F";
-        Bars.Visibility = isMedia ? Visibility.Visible : Visibility.Collapsed;
+        _media = isMedia;
+        ShowRight();
         _artwork.Show(isMedia ? media?.Artwork : notification?.Icon);
         Label.Text = content == IslandContent.Notification ? notification?.AppName ?? "" : "";
     }
@@ -39,8 +41,32 @@ public sealed partial class CompactView : UserControl
     public void ShowIdle(string? time, string? lowBattery)
     {
         Clock.Text = time ?? "";
-        LowBattery.Visibility = lowBattery is null ? Visibility.Collapsed : Visibility.Visible;
+        _lowBattery = lowBattery is not null;
         LowBatteryText.Text = lowBattery ?? "";
+        ShowRight();
+    }
+
+    /// <summary>Null when not recording.</summary>
+    public void ShowRecording(string? elapsed)
+    {
+        _recording = elapsed is not null;
+        RecordingText.Text = elapsed ?? "";
+        ShowRight();
+    }
+
+    // One thing at a time at the right end; that a recording is running matters most.
+    private void ShowRight()
+    {
+        Recording.Visibility = _recording ? Visibility.Visible : Visibility.Collapsed;
+        Bars.Visibility = _media && !_recording ? Visibility.Visible : Visibility.Collapsed;
+        LowBattery.Visibility = _lowBattery && !_recording ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Fades the clock in or out; it is invisible unless pointed at.</summary>
+    public void RevealClock(bool shown, bool animate)
+    {
+        Clock.OpacityTransition = animate ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(160) } : null;
+        Clock.Opacity = shown ? 1 : 0;
     }
 
     public void SetBouncing(bool bouncing)

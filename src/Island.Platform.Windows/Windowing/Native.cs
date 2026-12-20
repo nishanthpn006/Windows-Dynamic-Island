@@ -134,6 +134,8 @@ internal static class Native
     [StructLayout(LayoutKind.Sequential)]
     public struct POINT { public int X, Y; }
 
+    [DllImport("user32.dll")] public static extern nint MonitorFromPoint(POINT point, uint flags);
+
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT point);
 
     public delegate nint SubclassProc(nint hwnd, uint msg, nint wParam, nint lParam, nuint id, nuint data);

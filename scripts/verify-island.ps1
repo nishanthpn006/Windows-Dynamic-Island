@@ -150,7 +150,7 @@ try {
     $expandedOk = 0; $collapsedOk = 0
     foreach ($i in 1..$FastExits) {
         $opened = Get-Count 'expanded=True'; $closed = Get-Count 'expanded=False'
-        Move-Pointer $cx (Px 26); Wait-Pumping 700
+        Move-Pointer $cx (Px 26); Wait-Pumping 1100   # 600 ms before opening when there is a clock
         if ((Get-Count 'expanded=True') -gt $opened) { $expandedOk++ }
         [U]::SetCursorPos($away[0], $away[1]) | Out-Null   # one jump, no movement afterwards
         Wait-Pumping 1200
@@ -184,7 +184,7 @@ try {
     Assert-That 'Ctrl+Alt+I closes again' ((Get-LastState) -eq 'Collapsed' -and [U]::GetForegroundWindow() -eq $keyboardFrom)
     Assert-That 'does not take focus again on hover' ([U]::GetForegroundWindow() -ne $h)
 
-    Move-Pointer $cx (Px 26); Wait-Pumping 700
+    Move-Pointer $cx (Px 26); Wait-Pumping 1100
     Assert-That 'hover still works after keyboard use' ((Get-LastState) -in 'Expanded', 'ClosePending') "($(Get-LastState))"
     [U]::SetCursorPos($away[0], $away[1]) | Out-Null; Wait-Pumping 1200
 

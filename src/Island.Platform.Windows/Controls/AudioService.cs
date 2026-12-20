@@ -4,6 +4,9 @@ using Microsoft.UI.Dispatching;
 
 namespace Island.Platform.Windows.Controls;
 
+/// <summary>A device that can be made the default. <see cref="InUse"/> marks the one being followed.</summary>
+public sealed record AudioDevice(string Id, string Name, bool InUse);
+
 /// <summary>
 /// The level of the default output, or of the default microphone for calls, through Core Audio. Listens
 /// only while live. Create and use on a UI thread; <see cref="Changed"/> arrives there too.
@@ -56,6 +59,69 @@ public sealed class AudioService : IDisposable
         catch (COMException)
         {
             Current = null;
+        }
+    }
+
+    /// <summary>The devices that are plugged in and enabled.</summary>
+    public IReadOnlyList<AudioDevice> Devices()
+    {
+        List<AudioDevice> devices = [];
+        if (_devices is null)
+            return devices;
+        try
+        {
+            string? current = null;
+            try
+            {
+                _devices.GetDefaultAudioEndpoint(_flow, _role, out var used);
+                used.GetId(out current);
+                Marshal.ReleaseComObject(used);
+            }
+            catch (COMException) // no default
+            {
+            }
+            _devices.EnumAudioEndpoints(_flow, 1 /* active */, out var found);
+            found.GetCount(out int count);
+            for (int n = 0; n < count; n++)
+            {
+                found.Item(n, out var device);
+                device.GetId(out string id);
+                devices.Add(new(id, NameOf(device) ?? "Audio device", id == current));
+                Marshal.ReleaseComObject(device);
+            }
+            Marshal.ReleaseComObject(found);
+        }
+        catch (COMException)
+        {
+        }
+        return devices;
+    }
+
+    /// <summary>
+    /// Makes a device the Windows default, for sound and for calls. Windows has no documented way to do
+    /// this; it is the interface its own sound settings use, so it may stop working in a later Windows.
+    /// </summary>
+    /// <returns>False if Windows refused.</returns>
+    public bool Use(string id)
+    {
+        try
+        {
+            var policy = (IPolicyConfig)new PolicyConfigClient();
+            try
+            {
+                bool done = true;
+                for (int role = 0; role <= Communications; role++)
+                    done &= policy.SetDefaultEndpoint(id, role) >= 0;
+                return done;
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(policy);
+            }
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException)
+        {
+            return false;
         }
     }
 
@@ -182,9 +248,10 @@ public sealed class AudioService : IDisposable
                 owner.Later(owner.Attach);
         }
 
-        public void OnDeviceStateChanged(string id, int state) { }
-        public void OnDeviceAdded(string id) { }
-        public void OnDeviceRemoved(string id) { }
+        // The list of devices has changed; whoever shows it reads it again.
+        public void OnDeviceStateChanged(string id, int state) => owner.Later(owner.Refresh);
+        public void OnDeviceAdded(string id) => owner.Later(owner.Refresh);
+        public void OnDeviceRemoved(string id) => owner.Later(owner.Refresh);
         public void OnPropertyValueChanged(string id, PropertyKey key) { }
     }
 
@@ -201,7 +268,7 @@ public sealed class AudioService : IDisposable
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceEnumerator
     {
-        void EnumAudioEndpoints(int flow, int mask, out nint devices);
+        void EnumAudioEndpoints(int flow, int mask, out IMMDeviceCollection devices);
         void GetDefaultAudioEndpoint(int flow, int role, out IMMDevice device);
         void GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
         void RegisterEndpointNotificationCallback(IMMNotificationClient client);
@@ -213,6 +280,34 @@ public sealed class AudioService : IDisposable
     {
         void Activate(ref Guid id, int context, nint parameters, [MarshalAs(UnmanagedType.IUnknown)] out object instance);
         void OpenPropertyStore(int access, out IPropertyStore properties);
+        void GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+    }
+
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDeviceCollection
+    {
+        void GetCount(out int count);
+        void Item(int index, out IMMDevice device);
+    }
+
+    [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")]
+    private class PolicyConfigClient;
+
+    // Undocumented. The members before SetDefaultEndpoint only hold their places in the vtable.
+    [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPolicyConfig
+    {
+        void Unused1();
+        void Unused2();
+        void Unused3();
+        void Unused4();
+        void Unused5();
+        void Unused6();
+        void Unused7();
+        void Unused8();
+        void Unused9();
+        void Unused10();
+        [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
     }
 
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

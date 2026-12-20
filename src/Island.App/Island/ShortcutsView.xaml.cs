@@ -12,7 +12,7 @@ using Windows.Storage.FileProperties;
 
 namespace Island.App.Island;
 
-/// <summary>The snipping overlay, and slots for programs the user chose.</summary>
+/// <summary>Screenshot, snip and record, and slots for programs the user chose.</summary>
 public sealed partial class ShortcutsView : UserControl
 {
     private Pins? _pins;
@@ -23,7 +23,30 @@ public sealed partial class ShortcutsView : UserControl
     /// <summary>The window owns the picker, so it opens it.</summary>
     public event Action? AddRequested;
 
+    public event Action? ScreenshotRequested;
+
+    /// <summary>Start if nothing is recording, else stop.</summary>
+    public event Action? RecordRequested;
+
     public Control DefaultFocus => Snip;
+
+    /// <summary>The line under the slots, for what happened to a screenshot or recording.</summary>
+    internal void Say(string text) => Status.Text = text;
+
+    /// <summary>Null when not recording.</summary>
+    internal void ShowRecording(string? elapsed)
+    {
+        bool on = elapsed is not null;
+        RecordIcon.Glyph = on ? "\uE71A" : "\uEA3B";
+        RecordText.Text = on ? "Stop  " + elapsed : "Record";
+        AutomationProperties.SetName(Record, on ? "Stop recording" : "Start recording");
+    }
+
+    internal void DisableRecording(string why)
+    {
+        Record.IsEnabled = false;
+        ToolTipService.SetToolTip(Record, why);
+    }
 
     internal void Attach(Pins pins) => _pins = pins;
 
@@ -155,6 +178,10 @@ public sealed partial class ShortcutsView : UserControl
             Status.Text = $"Windows could not start {label}.";
         }
     }
+
+    private void OnShot(object sender, RoutedEventArgs e) => ScreenshotRequested?.Invoke();
+
+    private void OnRecord(object sender, RoutedEventArgs e) => RecordRequested?.Invoke();
 
     private void OnSnip(object sender, RoutedEventArgs e) => Start("ms-screenclip:", "the snipping overlay");
 }

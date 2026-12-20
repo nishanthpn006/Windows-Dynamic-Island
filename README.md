@@ -13,6 +13,8 @@ as a small black pill and expands when you point at it.
 - Borderless, always-on-top, transparent island window
 - Clicks outside the pill reach the windows behind it
 - Hover to expand, move away to collapse, with spring animation
+- The closed island shows nothing while idle; pointing at it fades in the time,
+  and it opens if the pointer stays (0.6 s when there is a clock, else at once)
 - Does not take focus on launch or on hover
 - Click to pin, keyboard toggle, and reduced motion
 - Repositions when the display arrangement or scaling changes, or on resume
@@ -26,10 +28,16 @@ as a small black pill and expands when you point at it.
 - A file shelf: drop or pick files, open them later; originals are never touched
 - Volume, mute and brightness, and buttons that open parts of Windows Settings
 - Widgets: CPU, memory, each graphics card, battery, network speed, time and
-  date, arranged and sized as you like; the time and a low-battery warning on
-  the closed island
-- A weather widget, off until you turn it on. It is the only part that goes
-  online: it sends your chosen city's coordinates to
+  date, arranged and sized as you like; a low-battery warning on the closed
+  island
+- Screenshot, snip and screen recording (picture only, no sound), and six slots
+  for your own apps. Pictures go to `Pictures\Screenshots`, recordings to
+  `Videos\Recordings`; if Windows' Controlled folder access refuses those, both
+  go to `Island Captures` in your user profile
+- Pinned websites as cards, with each site's own icon
+- Choosing the output device and microphone, and muting them
+- Two things go online. Pinning a site asks that site, and only it, for its icon.
+  A weather widget, off until you turn it on, sends your chosen city's coordinates to
   [Open-Meteo](https://open-meteo.com/) (weather data by Open-Meteo.com, CC BY 4.0),
   whose free service is for non-commercial use
 - A black island with a row of icons along the top (music, websites, notifications, communication, file shelf, clipboard, widgets, quick controls, shortcuts, audio, settings), also reachable with Ctrl+Tab and the arrow keys, and each section laid out as compact cards

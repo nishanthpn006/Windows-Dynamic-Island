@@ -6,24 +6,38 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Shapes;
 using VirtualKey = global::Windows.System.VirtualKey;
 
 namespace Island.App.Island;
 
-/// <summary>Pinned websites. They open in the default browser; nothing is fetched to draw them.</summary>
+/// <summary>Pinned websites as cards. They open in the default browser; icons come from each site.</summary>
 public sealed partial class WebsitesView : UserControl
 {
-    private const string Hint = "Type an address, such as example.com";
+    private const string Hint = "Pin any site: one click away.";
     private Pins? _pins;
+    private SiteIcons? _icons;
     private bool _live;
 
-    public WebsitesView() => InitializeComponent();
+    public WebsitesView()
+    {
+        InitializeComponent();
+        Footer.Text = Hint;
+    }
 
-    public Control DefaultFocus => AddSite;
+    /// <summary>The island does not take the keyboard by itself, so the window must be asked.</summary>
+    public event Action? TypingRequested;
+
+    public Control DefaultFocus { get; private set; } = null!;
 
     public TextBox AddressBox => Address;
 
-    internal void Attach(Pins pins) => _pins = pins;
+    internal void Attach(Pins pins, SiteIcons icons)
+    {
+        (_pins, _icons) = (pins, icons);
+        Show();
+    }
 
     public void SetLive(bool live)
     {
@@ -32,6 +46,8 @@ public sealed partial class WebsitesView : UserControl
         _live = live;
         if (live)
             Show();
+        else
+            Close("");
     }
 
     private void Show()
@@ -40,82 +56,154 @@ public sealed partial class WebsitesView : UserControl
         if (_pins is null)
             return;
         for (int n = 0; n < _pins.Sites.Count; n++)
-        {
-            var tile = Tile(_pins.Sites[n]);
-            Grid.SetColumn(tile, n % 3);
-            Grid.SetRow(tile, n / 3);
-            Tiles.Children.Add(tile);
-        }
-        if (_pins.Sites.Count == 0)
-        {
-            var empty = new TextBlock
-            {
-                Text = "Pin a site and it is one click away.",
-                FontSize = 12,
-                Opacity = 0.6,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            Grid.SetColumnSpan(empty, 3);
-            Grid.SetRowSpan(empty, 3);
-            Tiles.Children.Add(empty);
-        }
-        AddSite.IsEnabled = _pins.Sites.Count < Pins.MaxSites;
+            Place(Card(_pins.Sites[n]), n);
+        var add = AddCard();
+        if (_pins.Sites.Count < Pins.MaxSites)
+            Place(add, _pins.Sites.Count);
+        DefaultFocus = _pins.Sites.Count < Pins.MaxSites ? add : (Button)((Grid)Tiles.Children[0]).Children[0];
     }
 
-    private Grid Tile(PinnedSite site)
+    private void Place(FrameworkElement card, int n)
     {
-        var letter = new Border
+        Grid.SetColumn(card, n % 3);
+        Grid.SetRow(card, n / 3);
+        Tiles.Children.Add(card);
+    }
+
+    private static Button Wide(object content, string name) => Named(new Button
+    {
+        Style = (Style)Application.Current.Resources["ChipButton"],
+        Content = content,
+        Padding = new Thickness(8, 4, 6, 4),
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        VerticalAlignment = VerticalAlignment.Stretch,
+        CornerRadius = new CornerRadius(14),
+    }, name);
+
+    private static Button Named(Button button, string name)
+    {
+        AutomationProperties.SetName(button, name);
+        return button;
+    }
+
+    private Button AddCard()
+    {
+        var content = new StackPanel
         {
-            Width = 26,
-            Height = 26,
-            CornerRadius = new CornerRadius(13),
-            Background = (Brush)Application.Current.Resources["IslandChipIconBrush"],
-            Child = new TextBlock
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Children =
             {
-                Text = site.Name[..1].ToUpperInvariant(),
-                FontSize = 12,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
+                new FontIcon { Glyph = "\uE710", FontSize = 11 },
+                new TextBlock { Text = "Add a site", FontSize = 11, VerticalAlignment = VerticalAlignment.Center },
             },
         };
-        var name = new TextBlock
+        var add = Wide(content, "Add a site");
+        add.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        var outline = new Rectangle
         {
-            Text = site.Name,
-            FontSize = 11,
+            Stroke = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(70, 255, 255, 255)),
+            StrokeDashArray = [3, 3],
+            RadiusX = 14,
+            RadiusY = 14,
+            IsHitTestVisible = false,
+        };
+        AutomationProperties.SetAutomationId(add, "AddSite");
+        add.Content = content;
+        // The dashes sit inside the button so they grow and dim with it.
+        add.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        add.VerticalContentAlignment = VerticalAlignment.Stretch;
+        add.Padding = new Thickness(0);
+        content.HorizontalAlignment = HorizontalAlignment.Center;
+        content.VerticalAlignment = VerticalAlignment.Center;
+        add.Content = new Grid { Children = { outline, content } };
+        add.Click += (_, _) =>
+        {
+            Footer.Visibility = Visibility.Collapsed;
+            Address.Visibility = Visibility.Visible;
+            Address.UpdateLayout();
+            TypingRequested?.Invoke();
+        };
+        return add;
+    }
+
+    private Grid Card(PinnedSite site)
+    {
+        var letter = new TextBlock
+        {
+            Text = site.Title[..1].ToUpperInvariant(),
+            FontSize = 13,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Width = 64,
         };
-        var open = new Button
+        var picture = new Image { Width = 20, Height = 20 };
+        var icon = new Border
         {
-            Style = (Style)Application.Current.Resources["ChipButton"],
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { letter, name } },
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            CornerRadius = new CornerRadius(14),
+            Width = 28,
+            Height = 28,
+            CornerRadius = new CornerRadius(8),
+            Background = (Brush)Application.Current.Resources["IslandChipIconBrush"],
+            Child = new Grid { Children = { letter, picture } },
         };
-        AutomationProperties.SetName(open, "Open " + site.Name);
+        Picture(site, picture, letter);
+        var words = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                Line(site.Title, 11.5, 1),
+                Line(site.Name, 9.5, 0.55),
+            },
+        };
+        var row = new Grid { ColumnSpacing = 7 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(words, 1);
+        row.Children.Add(icon);
+        row.Children.Add(words);
+        var open = Wide(row, "Open " + site.Name);
+        open.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         ToolTipService.SetToolTip(open, site.Url);
         open.Click += (_, _) => Open(site);
 
-        var remove = new Button
+        var remove = Named(new Button
         {
             Style = (Style)Application.Current.Resources["IconButton"],
-            Width = 20,
-            Height = 20,
+            Width = 18,
+            Height = 18,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Content = new FontIcon { Glyph = "\uE711", FontSize = 8, Opacity = 0.5 },
-        };
-        AutomationProperties.SetName(remove, "Remove " + site.Name);
+        }, "Remove " + site.Name);
         remove.Click += (_, _) =>
         {
             _pins!.RemoveSite(site.Url);
+            if (_pins.Sites.All(s => new Uri(s.Url).Authority != new Uri(site.Url).Authority))
+                _icons?.Forget(site);
             Show();
         };
         return new Grid { Children = { open, remove } };
+    }
+
+    private static TextBlock Line(string text, double size, double opacity) => new()
+    {
+        Text = text,
+        FontSize = size,
+        Opacity = opacity,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        MaxLines = 1,
+    };
+
+    /// <summary>The letter stays until a picture has been read.</summary>
+    private async void Picture(PinnedSite site, Image picture, TextBlock letter)
+    {
+        if (_icons is null || await _icons.GetAsync(site) is not { } file)
+            return;
+        var bitmap = new BitmapImage { DecodePixelWidth = 40 };
+        bitmap.ImageOpened += (_, _) => letter.Visibility = Visibility.Collapsed;
+        bitmap.UriSource = new Uri(file);
+        picture.Source = bitmap;
     }
 
     private void Open(PinnedSite site)
@@ -127,28 +215,34 @@ public sealed partial class WebsitesView : UserControl
         }
         catch (Exception e) when (e is Win32Exception or FileNotFoundException)
         {
-            Address.PlaceholderText = "Windows could not open that site.";
+            Footer.Text = "Windows could not open that site.";
         }
     }
 
     private void Add()
     {
-        if (_pins is null)
+        if (_pins is null || Address.Text.Length == 0)
             return;
-        if (Address.Text.Length == 0)
-        {
-            Address.Focus(FocusState.Programmatic);
-            return;
-        }
         bool added = _pins.AddSite(Address.Text);
-        Address.Text = "";
-        Address.PlaceholderText = !added ? "Not added. Use a new web address, such as example.com."
-            : _pins.SaveFailed ? "The site could not be saved." : Hint;
+        Close(!added ? "Not added. Use a new web address, such as example.com."
+            : _pins.SaveFailed ? "The site could not be saved." : "");
         if (added)
             Show();
     }
 
-    private void OnAdd(object sender, RoutedEventArgs e) => Add();
+    private void Close(string message)
+    {
+        Address.Text = "";
+        Address.Visibility = Visibility.Collapsed;
+        Footer.Visibility = Visibility.Visible;
+        Footer.Text = message.Length > 0 ? message : Hint;
+    }
+
+    private void OnLeft(object sender, RoutedEventArgs e)
+    {
+        if (Address.Text.Length == 0)
+            Close("");
+    }
 
     private void OnKey(object sender, KeyRoutedEventArgs e)
     {

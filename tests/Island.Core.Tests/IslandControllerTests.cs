@@ -48,6 +48,17 @@ public class IslandControllerTests
     }
 
     [Fact]
+    public void A_longer_hover_delay_keeps_the_island_closed_long_enough_to_read_the_clock()
+    {
+        _controller.HoverDelay = IslandController.ClockDelay;
+        _controller.Send(IslandInput.PointerEntered);
+
+        Assert.Equal(TimeSpan.FromMilliseconds(600), _scheduler.Delay);
+        Assert.Equal(IslandState.OpenPending, _controller.State);
+        Assert.Empty(_changes);
+    }
+
+    [Fact]
     public void Leaving_collapses_after_300_ms()
     {
         Expand();

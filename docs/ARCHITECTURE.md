@@ -98,7 +98,8 @@ then a button that opens Settings. Websites and the app slots of Shortcuts are
 kept in `pins.json` (`Links/Pins.cs`): only http and https addresses and `.exe`
 or `.lnk` paths are accepted, on input and again on load. Communication lists the
 notifications whose app name is a messaging app's. Audio reuses `AudioService`,
-once for the output and once for the microphone. Colours and
+once for the output and once for the microphone. Its device list is drawn
+inside the tab. Colours and
 styles shared by the sections are in `Themes/IslandStyles.xaml`. Tooltips and
 lists stay inside the window region, so nothing opens in a popup that would be
 cut off. Do not put an `OpacityTransition` in a control template there: it crashed
@@ -111,6 +112,30 @@ whichever other tab is showing, and waits while
 the user is typing, dragging or picking files. Those also `Hold` the state
 machine, so the island does not close under them. Views follow their data only
 while they can be seen.
+
+## Site icons
+`SiteIcons` (Core) asks a pinned site for `/apple-touch-icon.png`, then
+`/favicon.ico`, without cookies and without the pinned page's path. Only PNG, ICO,
+JPEG or GIF up to 256 KB is kept, in `icons/`. No third-party icon service is
+used; a site without either file shows a letter. Icons declared only in the
+page's HTML are not read.
+
+## Capture
+`Screenshot` copies one monitor with GDI and writes a PNG; the island leaves
+itself out with `SetWindowDisplayAffinity`. `ScreenRecorder` uses
+`Windows.Graphics.Capture` and `MediaTranscoder` to write H.264 MP4 at 30 frames a
+second, without sound. Windows draws its border around the screen while it runs,
+the closed island shows a red dot and the time, and the tray menu can stop it.
+Quitting waits for the file to be finished; a killed process or a shutdown leaves
+a file that will not play. Each changed frame is copied to main memory, which
+costs processor time on large screens.
+
+## Choosing audio devices
+Windows has no documented call that changes the default device. `AudioService.Use`
+calls `IPolicyConfig`, the undocumented interface Windows' own sound settings
+use, for the console, multimedia and communications roles. A later Windows may
+change it; the app then reports that the switch failed, and Sound settings still
+works.
 
 ## Clipboard
 `WindowsClipboard` (Platform) listens with `AddClipboardFormatListener` and reads

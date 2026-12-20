@@ -41,6 +41,7 @@ public sealed partial class IslandWindow : Window
     private readonly Coordinator _coordinator;
     private readonly ClipboardFeature _clipboard;
     private readonly ShelfFeature _shelf;
+    private readonly SiteIcons _icons;
     private readonly AudioService _audio = new();
     private readonly AudioService _microphone = new(microphone: true);
     private readonly WidgetsFeature _widgets;
@@ -88,7 +89,7 @@ public sealed partial class IslandWindow : Window
         var mediaPeek = new DispatcherDelayScheduler(DispatcherQueue);
         _coordinator = new Coordinator(_controller, _notifications, mediaPeek, PointerInside);
         Body.Attach(_media, _notifications);
-        Body.QuitRequested += Close;
+        Body.QuitRequested += Quit;
         _clipboard = new ClipboardFeature(data.Path, logger, DispatcherQueue);
         Body.Clipboard.Attach(_clipboard);
         Body.Clipboard.TurnOnRequested += TurnOnClipboard;
@@ -98,9 +99,16 @@ public sealed partial class IslandWindow : Window
         Body.Shelf.Attach(_shelf);
         Body.Shelf.AddRequested += PickFiles;
         var pins = new Pins(data.Path);
-        Body.Websites.Attach(pins);
+        _icons = new SiteIcons(data.Path);
+        Body.Websites.Attach(pins, _icons);
+        Body.Websites.TypingRequested += () =>
+        {
+            _window.TakeFocus();
+            Body.Websites.AddressBox.Focus(FocusState.Programmatic);
+        };
         Body.Launcher.Attach(pins);
         Body.Launcher.AddRequested += PickApp;
+        AttachCapture();
         HoldWhileTyping(Body.Websites.AddressBox);
         Body.Attach(_audio, _microphone, () => DisplayPlacement.Choose(_displays.Displays, _settings));
         Body.SettingsRequested += () => SettingsRequested?.Invoke();
@@ -156,6 +164,9 @@ public sealed partial class IslandWindow : Window
             Body.Stop();
             mediaPeek.Cancel();
             source.Dispose();
+            _recordingClock?.Stop();
+            _recorder?.Dispose();
+            _icons.Dispose();
             _clipboard.Dispose();
             _audio.Dispose();
             _microphone.Dispose();
@@ -317,13 +328,16 @@ public sealed partial class IslandWindow : Window
     // XAML reports a pointer long gone when new content appears where it last saw one, so ask Windows.
     private void OnPointerOver(object sender, PointerRoutedEventArgs e)
     {
-        if (PointerInside())
-            _controller.Send(IslandInput.PointerEntered);
+        if (!PointerInside())
+            return;
+        _controller.HoverDelay = Body.HasClock ? IslandController.ClockDelay : IslandController.OpenDelay;
+        _controller.Send(IslandInput.PointerEntered);
     }
 
     private void OnPointerExited(object sender, PointerRoutedEventArgs e)
     {
-        if (!Body.IsSeeking)
+        // XAML also reports an exit while the pointer rests on the closed island, so ask Windows again.
+        if (!Body.IsSeeking && !(_controller.State == IslandState.OpenPending && PointerInside()))
             _controller.Send(IslandInput.PointerExited);
     }
 
@@ -352,11 +366,12 @@ public sealed partial class IslandWindow : Window
         Body.DefaultFocus.Focus(FocusState.Keyboard);
     }
 
-    /// <summary>Only an open, unpinned island needs watching. Pinned and collapsed ones never poll.</summary>
+    /// <summary>Only a hovered or open, unpinned island needs watching. Pinned and collapsed ones never poll.</summary>
     private void OnStateChanged(IslandState state)
     {
         _logger.LogInformation("state={State}", state);
         Body.SetPeeking(state == IslandState.Peeking);
+        Body.SetHovering(state == IslandState.OpenPending);
         if (state is IslandState.Collapsed or IslandState.Hidden)
         {
             _holds.Clear();
@@ -364,7 +379,8 @@ public sealed partial class IslandWindow : Window
         }
         // A card stays while the pointer is on the island.
         _notifications.Hold(state is IslandState.Expanded);
-        if (state is IslandState.Expanded or IslandState.ClosePending)
+        // Also while waiting to open: a pointer that left quickly must not open the island.
+        if (state is IslandState.OpenPending or IslandState.Expanded or IslandState.ClosePending)
             _pointerWatch.Start();
         else
             _pointerWatch.Stop();

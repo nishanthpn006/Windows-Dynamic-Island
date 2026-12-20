@@ -6,6 +6,23 @@ namespace Island.Core.Links;
 /// <summary>A web address the user pinned. It opens in the default browser.</summary>
 public sealed record PinnedSite(string Name, string Url)
 {
+    /// <summary>A short name for a card: "youtube.com" is "Youtube".</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Title
+    {
+        get
+        {
+            if (System.Net.IPAddress.TryParse(Name.Trim('[', ']'), out _))
+                return Name;
+            var parts = Name.Split('.', StringSplitOptions.RemoveEmptyEntries);
+            int n = Math.Max(0, parts.Length - 2);
+            // "bbc.co.uk": the part before a two-part ending.
+            if (n > 0 && parts[^1].Length == 2 && parts[n] is "co" or "com" or "org" or "net" or "ac" or "gov")
+                n--;
+            return parts.Length == 0 ? Name : char.ToUpperInvariant(parts[n][0]) + parts[n][1..];
+        }
+    }
+
     /// <summary>Null unless this is a web address: http or https, with a host and no password in it.</summary>
     public static PinnedSite? From(string? typed)
     {

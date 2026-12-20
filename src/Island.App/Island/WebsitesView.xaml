@@ -14,19 +14,17 @@
                 <ColumnDefinition />
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
-                <RowDefinition Height="46" />
-                <RowDefinition Height="46" />
-                <RowDefinition Height="46" />
+                <RowDefinition Height="48" />
+                <RowDefinition Height="48" />
+                <RowDefinition Height="48" />
             </Grid.RowDefinitions>
         </Grid>
-        <Grid Grid.Row="1" ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBox x:Name="Address" PlaceholderText="Type an address, such as example.com" FontSize="12"
-                     MinHeight="30" CornerRadius="10" AutomationProperties.Name="Website address" KeyDown="OnKey" />
-            <Button x:Name="AddSite" Grid.Column="1" Content="Add a site" Style="{StaticResource ChipButton}" Click="OnAdd" />
+        <Grid Grid.Row="1" Height="30">
+            <TextBlock x:Name="Footer" FontSize="11" Foreground="{StaticResource IslandMutedTextBrush}"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBox x:Name="Address" PlaceholderText="Type an address and press Enter" FontSize="12" Visibility="Collapsed"
+                     MinHeight="30" CornerRadius="10" AutomationProperties.Name="Website address" KeyDown="OnKey"
+                     LostFocus="OnLeft" />
         </Grid>
     </Grid>
 </UserControl>
