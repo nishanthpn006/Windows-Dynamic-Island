@@ -14,13 +14,17 @@ public sealed class GpuReader : IDisposable
 
     private readonly Lock _gate = new();
     private nint _query, _engines, _memory;
+    private bool _disposed;
     private List<(long Luid, string Name, ulong Total)> _adapters = [];
 
     public IReadOnlyList<GpuReading> Read()
     {
         lock (_gate)
         {
-            if (_query == 0)
+            if (_disposed)
+                return [];
+            bool opened = _query == 0;
+            if (opened)
                 Open();
             bool collected = _query != 0 && PdhCollectQueryData(_query) == 0;
 
@@ -35,7 +39,8 @@ public sealed class GpuReader : IDisposable
                     if (Metrics.TryParseGpuInstance(name, out long luid, out _))
                         memory[luid] = memory.GetValueOrDefault(luid) + (ulong)value;
             }
-            return [.. _adapters.Select(a => new GpuReading(a.Luid, a.Name, Metrics.Gpu(a.Luid, engines),
+            // Load is a rate: straight after opening there is no time to measure it over.
+            return [.. _adapters.Select(a => new GpuReading(a.Luid, a.Name, opened ? null : Metrics.Gpu(a.Luid, engines),
                 memory.TryGetValue(a.Luid, out ulong used) ? used : null, a.Total == 0 ? null : a.Total))];
         }
     }
@@ -50,7 +55,14 @@ public sealed class GpuReader : IDisposable
         }
     }
 
-    public void Dispose() => Close();
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _disposed = true;
+            Close();
+        }
+    }
 
     private void Open()
     {

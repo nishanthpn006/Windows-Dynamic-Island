@@ -109,3 +109,29 @@ Not verified: dragging from File Explorer (a test window stood in for it), an
 external monitor's brightness, changing the output device while the Controls tab
 is open, a second monitor, high contrast, and a screen reader by hand. One drag
 test run had its drop refused; three later runs passed and the cause is unknown.
+
+## Phase 4: widgets and system monitoring
+Plan: [Phase 4](superpowers/plans/2026-12-20-phase-4-widgets-monitoring.md)
+
+- [x] M1: CPU, memory and every graphics card
+- [x] M2: battery
+- [x] M3: network speed
+- [x] M4: time and date, the time on the closed island
+- [x] M5: weather from Open-Meteo, off by default
+- [x] M6: Widgets tab; turn widgets on, off, larger or elsewhere in the order
+- [x] M7: widget settings and recovery from a damaged widget section
+- [x] M8: desktop checks in `scripts/verify-phase4.ps1`
+
+Measured (2026-12-20, same PC, default widgets): closed, 0-16 ms CPU over 10 s and
+52.4 MB private working set before the first opening; Widgets tab open, 156 ms
+CPU over 10 s (about 1.6% of one core) and 67.3 MB; handles and private bytes
+flat over 200 open and close cycles.
+
+Known limits: CPU is busy time, not Task Manager's "utility"; graphs start empty
+each time the tab opens; the time on the closed island has no seconds; a changed
+system time shows within a minute; the weather card says when its data is from
+but Open-Meteo's free service is for non-commercial use only.
+
+Not verified: unplugging the charger and a low battery, sleep and resume, a time
+zone change, a VPN, losing the network connection, a PC without a battery or with
+no readable graphics counters, high contrast, and a screen reader by hand.

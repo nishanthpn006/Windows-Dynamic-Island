@@ -40,10 +40,14 @@ public static class WidgetList
 /// <summary>A name this version does not know must not cost the rest of the settings file.</summary>
 internal sealed class WidgetKindConverter : JsonConverter<WidgetKind>
 {
-    public override WidgetKind Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
-        reader.TokenType == JsonTokenType.String && Enum.TryParse(reader.GetString(), out WidgetKind kind)
+    public override WidgetKind Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+            reader.Skip();
+        return reader.TokenType == JsonTokenType.String && Enum.TryParse(reader.GetString(), out WidgetKind kind)
             ? kind
             : (WidgetKind)(-1); // dropped by Normalize
+    }
 
     public override void Write(Utf8JsonWriter writer, WidgetKind value, JsonSerializerOptions options) =>
         writer.WriteStringValue(value.ToString());

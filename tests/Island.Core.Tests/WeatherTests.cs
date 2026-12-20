@@ -159,3 +159,40 @@ public sealed class WeatherTests : IDisposable
         }
     }
 }
+
+public sealed class WeatherClockTests : IDisposable
+{
+    private readonly string _directory = Directory.CreateTempSubdirectory("island-weather-clock").FullName;
+
+    public void Dispose() => Directory.Delete(_directory, true);
+
+    [Fact]
+    public async Task A_report_from_the_future_is_stale_and_asked_for_again()
+    {
+        // The clock was put back after the report was saved.
+        var now = new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero);
+        File.WriteAllText(Path.Combine(_directory, "weather.json"),
+            """{"Latitude":1,"Longitude":2,"Celsius":5,"Code":0,"FetchedAt":"2027-12-20T10:00:00+00:00"}""");
+        var server = new CountingHandler();
+        var service = new WeatherService(new HttpClient(server), Path.Combine(_directory, "weather.json"), () => now);
+        var place = new Place("A", "B", 1, 2);
+
+        Assert.True(service.IsStale(service.Report(place)!, TimeSpan.FromMinutes(30)));
+        await service.Refresh(place, TimeSpan.FromMinutes(30), TestContext.Current.CancellationToken);
+        Assert.Equal(1, server.Requests);
+    }
+
+    private sealed class CountingHandler : HttpMessageHandler
+    {
+        public int Requests;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            Requests++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"current":{"temperature_2m":1,"weather_code":0}}"""),
+            });
+        }
+    }
+}

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using Island.Core.Widgets;
@@ -11,7 +10,6 @@ namespace Island.Platform.Windows.Widgets;
 /// </summary>
 public sealed class NetworkReader : IDisposable
 {
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
     private volatile bool _stale = true;
     private NetworkInterface? _interface;
 
@@ -31,7 +29,8 @@ public sealed class NetworkReader : IDisposable
                 return null;
             var statistics = chosen.GetIPStatistics();
             return new(chosen.Id, chosen.Name, Kind(chosen.NetworkInterfaceType),
-                statistics.BytesReceived, statistics.BytesSent, _clock.Elapsed);
+                statistics.BytesReceived, statistics.BytesSent,
+                TimeSpan.FromMilliseconds(Environment.TickCount64)); // counts time asleep, so that gap shows
         }
         catch (NetworkInformationException)
         {
@@ -46,16 +45,16 @@ public sealed class NetworkReader : IDisposable
 
     private static NetworkInterface? Choose()
     {
-        var connected = NetworkInterface.GetAllNetworkInterfaces()
+        var up = NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.OperationalStatus == OperationalStatus.Up
-                && n.NetworkInterfaceType != NetworkInterfaceType.Loopback
-                && n.GetIPProperties().GatewayAddresses.Count > 0)
+                && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
             .ToList();
-        // The route to a public address; only the routing table is consulted. It follows a VPN.
+        // The route to a public address; only the routing table is consulted. It follows a VPN, which may
+        // list no gateway of its own.
         return GetBestInterface(0x08080808, out uint best) == 0
-            && connected.FirstOrDefault(n => Index(n) == best) is { } routed
+            && up.FirstOrDefault(n => Index(n) == best) is { } routed
                 ? routed
-                : connected.FirstOrDefault();
+                : up.FirstOrDefault(n => n.GetIPProperties().GatewayAddresses.Count > 0);
 
         static uint? Index(NetworkInterface n) =>
             n.Supports(NetworkInterfaceComponent.IPv4) ? (uint?)n.GetIPProperties().GetIPv4Properties().Index : null;

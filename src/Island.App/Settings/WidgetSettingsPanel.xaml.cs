@@ -3,6 +3,7 @@ using Island.Core.Widgets;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 
 namespace Island.App.Settings;
 
@@ -66,14 +67,17 @@ public sealed partial class WidgetSettingsPanel : UserControl
         foreach (var width in new[] { new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto, GridLength.Auto })
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
 
-        var enabled = new CheckBox { Content = name, IsChecked = item.Enabled };
+        var enabled = new CheckBox { Content = name, IsChecked = item.Enabled, Tag = $"on:{item.Kind}" };
         enabled.Click += (_, _) => Replace(item with { Enabled = enabled.IsChecked == true });
-        var large = new CheckBox { Content = "Large", IsChecked = item.Expanded, MinWidth = 80 };
+        var large = new CheckBox { Content = "Large", IsChecked = item.Expanded, MinWidth = 80, Tag = $"large:{item.Kind}" };
         AutomationProperties.SetName(large, $"Large {name}");
         large.Click += (_, _) => Replace(item with { Expanded = large.IsChecked == true });
         Button Arrow(string glyph, string label, int step, bool possible)
         {
-            var button = new Button { Content = new FontIcon { Glyph = glyph, FontSize = 12 }, IsEnabled = possible };
+            var button = new Button
+            {
+                Content = new FontIcon { Glyph = glyph, FontSize = 12 }, IsEnabled = possible, Tag = $"{step}:{item.Kind}",
+            };
             AutomationProperties.SetName(button, $"{label} {name}");
             button.Click += (_, _) => Change(_value with { Items = WidgetList.Move(WidgetList.Normalize(_value.Items), item.Kind, step) });
             return button;
@@ -96,8 +100,27 @@ public sealed partial class WidgetSettingsPanel : UserControl
 
     private void Change(WidgetSettings value)
     {
+        var focused = XamlRoot is null ? null : FocusManager.GetFocusedElement(XamlRoot) as DependencyObject;
+        string? name = focused is null ? null : AutomationName(focused);
         Show(value);
+        if (name is not null)
+            FocusByName(name);
         Changed?.Invoke();
+    }
+
+    private static string? AutomationName(DependencyObject element) =>
+        element is FrameworkElement { Tag: string tag } ? tag : null;
+
+    // Rows are rebuilt after a change; without this a keyboard user would start again from the top.
+    private void FocusByName(string tag)
+    {
+        List.UpdateLayout();
+        var match = List.Children.OfType<Grid>().SelectMany(row => row.Children.OfType<Control>())
+            .FirstOrDefault(c => (string?)c.Tag == tag);
+        if (match is { IsEnabled: false }) // an arrow that reached the end
+            match = List.Children.OfType<Grid>().SelectMany(row => row.Children.OfType<Control>())
+                .FirstOrDefault(c => c.Tag is string other && other.Split(':')[1] == tag.Split(':')[1]);
+        match?.Focus(FocusState.Keyboard);
     }
 
     private void OnRestore(object sender, RoutedEventArgs e) => Change(_value with { Items = null });

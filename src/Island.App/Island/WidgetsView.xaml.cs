@@ -13,6 +13,7 @@ public sealed partial class WidgetsView : UserControl
     private readonly Dictionary<(WidgetKind, long), WidgetCard> _cards = [];
     private WidgetsFeature? _feature;
     private string _layout = "";
+    private bool _live;
 
     public WidgetsView() => InitializeComponent();
 
@@ -23,13 +24,14 @@ public sealed partial class WidgetsView : UserControl
         _feature = feature;
         feature.Updated += () =>
         {
-            if (Visibility == Visibility.Visible)
+            if (_live)
                 Refresh();
         };
     }
 
     public void SetLive(bool live)
     {
+        _live = live;
         _feature?.SetLive(live);
         if (live)
             Refresh();

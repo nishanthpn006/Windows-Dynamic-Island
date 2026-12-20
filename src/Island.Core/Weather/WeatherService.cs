@@ -35,12 +35,16 @@ public sealed class WeatherService(HttpClient http, string cacheFile, Func<DateT
     }
 
     /// <summary>Older than two intervals: at least one refresh has not happened.</summary>
-    public bool IsStale(WeatherReport report, TimeSpan interval) => _now() - report.FetchedAt > 2 * interval;
+    public bool IsStale(WeatherReport report, TimeSpan interval)
+    {
+        var age = _now() - report.FetchedAt;
+        return age > 2 * interval || age < TimeSpan.Zero; // negative: the clock was put back
+    }
 
     public async Task Refresh(Place place, TimeSpan interval, CancellationToken token = default)
     {
         var now = _now();
-        if (Report(place) is { } report && now - report.FetchedAt < interval)
+        if (Report(place) is { } report && now - report.FetchedAt is var age && age >= TimeSpan.Zero && age < interval)
             return;
         if (now < _notBefore && _failedFor == (place.Latitude, place.Longitude))
             return;

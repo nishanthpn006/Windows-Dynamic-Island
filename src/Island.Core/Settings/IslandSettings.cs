@@ -38,5 +38,6 @@ public sealed record IslandSettings(
 {
     public const int CurrentVersion = 1;
 
+    [System.Text.Json.Serialization.JsonConverter(typeof(WidgetSectionConverter))]
     public Widgets.WidgetSettings Widgets { get; init; } = new();
 }

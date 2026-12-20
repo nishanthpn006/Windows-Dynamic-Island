@@ -95,3 +95,26 @@ public sealed class WidgetSettingsTests : IDisposable
         Assert.Equal(8, settings.Widgets.Items.Count);
     }
 }
+
+public sealed class WidgetSettingsDamageTests : IDisposable
+{
+    private readonly string _directory = Directory.CreateTempSubdirectory("island-damage").FullName;
+
+    public void Dispose() => Directory.Delete(_directory, true);
+
+    [Theory]
+    [InlineData("""{"Items":[{"Kind":{"x":1}},{"Kind":"Date"}]}""")]
+    [InlineData("""{"Items":[{"Kind":["Cpu"]}]}""")]
+    [InlineData("""{"Items":[{"Kind":"Cpu","Enabled":"yes"}]}""")]
+    [InlineData("""{"Place":"Paris"}""")]
+    [InlineData("""{"ClockFormat":7.5}""")]
+    [InlineData("\"nonsense\"")]
+    public void Damaged_widget_settings_do_not_cost_the_rest(string widgets)
+    {
+        File.WriteAllText(Path.Combine(_directory, "settings.json"),
+            """{"Version":1,"Mode":"Notch","Widgets":""" + widgets + "}");
+        var settings = new SettingsStore(_directory).Load();
+        Assert.Equal(IslandMode.Notch, settings.Mode);
+        Assert.NotNull(settings.Widgets);
+    }
+}

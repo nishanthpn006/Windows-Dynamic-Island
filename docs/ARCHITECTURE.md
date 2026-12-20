@@ -32,10 +32,10 @@ opens, and logs a warning so that the next occurrence can be traced.
 
 ## Solution layout
 - `src/Island.Core`: state machine, controller, layout, spring, log file,
-  clipboard, shelf and control rules. No
+  clipboard, shelf, control, widget and weather rules. No
   Windows or UI dependencies; covered by `tests/Island.Core.Tests`.
 - `src/Island.Platform.Windows`: window interop, backdrop, single instance,
-  clipboard, DPAPI, shell files, volume and brightness.
+  clipboard, DPAPI, shell files, volume, brightness and system readings.
 - `src/Island.App`: draws what Core decides, and the settings window.
   `TrayIcon` (platform) owns a hidden window, so it hears `TaskbarCreated`.
 
@@ -92,7 +92,8 @@ XAML can report the pointer at a position it left long ago when new content
 appears there, so hover is checked against the real cursor.
 
 ## Tabs
-The open island has Home, Clipboard, Files, Controls and Notifications tabs.
+The open island has Home, Clipboard, Files, Controls, Widgets and Notifications
+tabs.
 `TabSelection` (Core) remembers the user's tab; an island that opened by itself
 shows Home. A notification card covers whichever tab is showing, and waits while
 the user is typing, dragging or picking files. Those also `Hold` the state
@@ -118,6 +119,26 @@ Volume and mute use Core Audio and follow changes made elsewhere while the tab i
 visible. Brightness uses DDC/CI, or the laptop panel driver (`\\.\LCD`) when the
 island is on the primary display. The buttons below open parts of Windows and
 show no on or off state, because the app does not change those settings.
+
+## Widgets
+Arithmetic and formatting are in Core (`Widgets/`, `Weather/`); Windows readings
+are in `Island.Platform.Windows/Widgets`. `WidgetsFeature` measures only the
+widgets that are shown, on a background thread, and only while the Widgets tab
+can be seen (every 2 s by default). Closed, only the clock's once-a-minute timer
+and Windows battery events remain.
+
+| Reading | Source |
+|---|---|
+| CPU | `GetSystemTimes` (busy time; Task Manager's "utility" can differ) |
+| Memory | `GlobalMemoryStatusEx` |
+| GPU | DXGI for adapters; `GPU Engine` and `GPU Adapter Memory` counters through `pdh.dll`, busiest engine type per adapter |
+| Battery | `GetSystemPowerStatus`, refreshed by `PowerManager` events |
+| Network | byte counters of the interface Windows routes through; no packets are read |
+| Weather | Open-Meteo, at most once per interval while shown; cached in `weather.json`, marked out of date after two intervals |
+
+A value that cannot be read is shown as unavailable. Widget settings are the
+`Widgets` object in `settings.json`; an unknown widget name is ignored. City and
+network names are never logged.
 
 ## Notifications
 Probed unpackaged on Windows 11 build 26300:
