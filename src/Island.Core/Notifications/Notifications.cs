@@ -6,6 +6,16 @@ namespace Island.Core.Notifications;
 public sealed record NotificationItem(
     uint Id, string AppName, string Title, string Body, byte[]? Icon = null);
 
+/// <summary>Which notifications the Communication section lists, told by the sending app's name.</summary>
+public static class MessagingApps
+{
+    private static readonly string[] Names =
+        ["whatsapp", "teams", "slack", "discord", "telegram", "signal", "messenger", "skype", "outlook", "mail",
+         "phone link", "zoom", "google chat"];
+
+    public static bool Includes(string app) => Names.Any(n => app.Contains(n, StringComparison.OrdinalIgnoreCase));
+}
+
 public enum NotificationAccess { Available, Denied, NeedsPackageIdentity, Unsupported }
 
 /// <summary>Where notifications come from. Events arrive on the UI thread.</summary>

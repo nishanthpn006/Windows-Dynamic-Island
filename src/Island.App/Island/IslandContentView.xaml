@@ -57,9 +57,17 @@
                               AutomationProperties.Name="Music" ToolTipService.ToolTip="Music" ToolTipService.Placement="Bottom">
                     <FontIcon Glyph="&#xE8D6;" FontSize="16" />
                 </ToggleButton>
+                <ToggleButton x:Name="WebsitesTab" Style="{StaticResource DockButton}" Tag="Websites" Click="OnTab"
+                              AutomationProperties.Name="Websites" ToolTipService.ToolTip="Websites" ToolTipService.Placement="Bottom">
+                    <FontIcon Glyph="&#xE774;" FontSize="16" />
+                </ToggleButton>
                 <ToggleButton x:Name="NotificationsTab" Style="{StaticResource DockButton}" Tag="Notifications" Click="OnTab"
                               AutomationProperties.Name="Notifications" ToolTipService.ToolTip="Notifications" ToolTipService.Placement="Bottom">
                     <FontIcon Glyph="&#xEA8F;" FontSize="16" />
+                </ToggleButton>
+                <ToggleButton x:Name="CommunicationTab" Style="{StaticResource DockButton}" Tag="Communication" Click="OnTab"
+                              AutomationProperties.Name="Communication" ToolTipService.ToolTip="Communication" ToolTipService.Placement="Bottom">
+                    <FontIcon Glyph="&#xE8BD;" FontSize="16" />
                 </ToggleButton>
                 <ToggleButton x:Name="FilesTab" Style="{StaticResource DockButton}" Tag="Files" Click="OnTab"
                               AutomationProperties.Name="File shelf" ToolTipService.ToolTip="File shelf" ToolTipService.Placement="Bottom">
@@ -76,6 +84,21 @@
                 <ToggleButton x:Name="ControlsTab" Style="{StaticResource DockButton}" Tag="Controls" Click="OnTab"
                               AutomationProperties.Name="Quick controls" ToolTipService.ToolTip="Quick controls" ToolTipService.Placement="Bottom">
                     <FontIcon Glyph="&#xE9E9;" FontSize="16" />
+                </ToggleButton>
+                <ToggleButton x:Name="ShortcutsTab" Style="{StaticResource DockButton}" Tag="Shortcuts" Click="OnTab"
+                              AutomationProperties.Name="Shortcuts" ToolTipService.ToolTip="Shortcuts" ToolTipService.Placement="Bottom">
+                    <Canvas Width="16" Height="16">
+                        <Ellipse Width="3" Height="3" Fill="White" Canvas.Left="1" Canvas.Top="3" />
+                        <Ellipse Width="3" Height="3" Fill="White" Canvas.Left="7" Canvas.Top="3" />
+                        <Ellipse Width="3" Height="3" Fill="White" Canvas.Left="13" Canvas.Top="3" />
+                        <Ellipse Width="3" Height="3" Fill="White" Canvas.Left="1" Canvas.Top="10" />
+                        <Ellipse Width="3" Height="3" Fill="White" Canvas.Left="7" Canvas.Top="10" />
+                        <Ellipse Width="3" Height="3" Fill="White" Canvas.Left="13" Canvas.Top="10" />
+                    </Canvas>
+                </ToggleButton>
+                <ToggleButton x:Name="AudioTab" Style="{StaticResource DockButton}" Tag="Audio" Click="OnTab"
+                              AutomationProperties.Name="Audio" ToolTipService.ToolTip="Audio" ToolTipService.Placement="Bottom">
+                    <FontIcon Glyph="&#xE7F6;" FontSize="16" />
                 </ToggleButton>
                 <Rectangle Width="1" Height="14" Margin="4,0,0,4" Fill="#33FFFFFF" />
                 <Button x:Name="SettingsButton" Style="{StaticResource IconButton}" Margin="4,0,0,4" Width="28" Height="28" Click="OnSettings"
@@ -99,6 +122,10 @@
                 <local:ControlsView x:Name="Controls" Visibility="Collapsed" />
                 <local:WidgetsView x:Name="Widgets" Visibility="Collapsed" />
                 <local:NotificationListView x:Name="Recent" Visibility="Collapsed" />
+                <local:NotificationListView x:Name="Messages" Visibility="Collapsed" />
+                <local:WebsitesView x:Name="Sites" Visibility="Collapsed" />
+                <local:ShortcutsView x:Name="Launch" Visibility="Collapsed" />
+                <local:AudioView x:Name="Sound" Visibility="Collapsed" />
                 <local:NotificationView x:Name="Card" Visibility="Collapsed" />
             </Grid>
         </Grid>

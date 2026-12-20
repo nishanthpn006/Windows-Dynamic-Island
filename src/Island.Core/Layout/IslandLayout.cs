@@ -22,7 +22,7 @@ public static class IslandLayout
     public static double TabHeight(IslandTab tab) => tab switch
     {
         IslandTab.Home => MediaHeight,
-        IslandTab.Notifications => TallHeight,
+        IslandTab.Notifications or IslandTab.Communication => TallHeight,
         _ => HomeHeight,
     };
 

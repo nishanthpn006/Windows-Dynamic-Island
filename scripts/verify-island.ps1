@@ -130,7 +130,7 @@ try {
     $mid = [int]($bmp.Width / 2)
     function Get-Rgb($x, $y) { $c = $bmp.GetPixel($x, $y); "$($c.R),$($c.G),$($c.B)" }
     Assert-That 'settings were loaded' ((Get-Log) -match "settings mode=$Mode theme=$Theme")
-    Assert-That 'pill has the theme colour' (Test-Fill (Get-Rgb $mid (Px 26))) "($(Get-Rgb $mid (Px 26)))"
+    Assert-That 'pill has the theme colour' (Test-Fill (Get-Rgb ($mid - (Px 60)) (Px 26))) "($(Get-Rgb ($mid - (Px 60)) (Px 26)))"
     if ($Mode -eq 'Notch') {
         $seam = @(-90, -45, 0, 45, 90 | Where-Object { -not (Test-Fill (Get-Rgb ($mid + (Px $_)) 0)) })
         Assert-That 'notch touches the top edge with no seam' ($seam.Count -eq 0)

@@ -23,7 +23,7 @@ public sealed partial class IslandContentView : UserControl
 {
     private IMediaSessionService? _media;
     private WidgetsFeature? _widgets;
-    private AudioService? _audio;
+    private AudioService? _audio, _microphone;
     private NotificationQueue? _notifications;
     private IslandContent _content;
     private readonly ImageBytes _backdrop;
@@ -39,6 +39,13 @@ public sealed partial class IslandContentView : UserControl
         _backdrop = new ImageBytes(BackdropArt, 6);
         Recent.DismissRequested += id => _notifications?.Remove(id);
         Recent.ClearRequested += () => _notifications?.Clear();
+        Messages.MessagesOnly = true;
+        Messages.DismissRequested += id => _notifications?.Remove(id);
+        Messages.ClearRequested += () =>
+        {
+            foreach (uint id in Messages.Listed)
+                _notifications?.Remove(id);
+        };
     }
 
     public event Action? QuitRequested;
@@ -55,6 +62,10 @@ public sealed partial class IslandContentView : UserControl
     /// <summary>The element that gets the keyboard when the island is opened with it.</summary>
     public Control DefaultFocus => ShowsCard ? Card.DefaultFocus
         : _tabs.Shown == IslandTab.Notifications ? NotificationsTab
+        : _tabs.Shown == IslandTab.Communication ? CommunicationTab
+        : _tabs.Shown == IslandTab.Websites ? Sites.DefaultFocus
+        : _tabs.Shown == IslandTab.Shortcuts ? Launch.DefaultFocus
+        : _tabs.Shown == IslandTab.Audio ? Sound.DefaultFocus
         : _tabs.Shown == IslandTab.Clipboard ? Clips.DefaultFocus
         : _tabs.Shown == IslandTab.Files ? Files.DefaultFocus
         : _tabs.Shown == IslandTab.Controls ? Controls.DefaultFocus
@@ -69,6 +80,10 @@ public sealed partial class IslandContentView : UserControl
     public ClipboardView Clipboard => Clips;
 
     public ShelfView Shelf => Files;
+
+    public WebsitesView Websites => Sites;
+
+    public ShortcutsView Launcher => Launch;
 
     public void ShowTab(IslandTab tab)
     {
@@ -96,9 +111,10 @@ public sealed partial class IslandContentView : UserControl
         Media.Attach(media);
     }
 
-    internal void Attach(AudioService audio, Func<DisplayInfo?> display)
+    internal void Attach(AudioService audio, AudioService microphone, Func<DisplayInfo?> display)
     {
-        _audio = audio;
+        (_audio, _microphone) = (audio, microphone);
+        Sound.Attach(audio, microphone);
         Media.Attach(audio);
         Controls.Attach(audio, display);
     }
@@ -179,6 +195,12 @@ public sealed partial class IslandContentView : UserControl
         Controls.Visibility = Visible(!card && tab == IslandTab.Controls);
         Widgets.Visibility = Visible(!card && tab == IslandTab.Widgets);
         Card.Visibility = Visible(card);
+        Sites.Visibility = Visible(!card && tab == IslandTab.Websites);
+        Launch.Visibility = Visible(!card && tab == IslandTab.Shortcuts);
+        Sound.Visibility = Visible(!card && tab == IslandTab.Audio);
+        Messages.Visibility = Visible(!card && tab == IslandTab.Communication);
+        if (tab == IslandTab.Communication && _notifications is { } all)
+            Messages.Show(all.Recent, _settings.NotificationPreviews);
         Recent.Visibility = Visible(!card && tab == IslandTab.Notifications);
         if (tab == IslandTab.Notifications && _notifications is { } queue)
             Recent.Show(queue.Recent, _settings.NotificationPreviews);
@@ -190,6 +212,10 @@ public sealed partial class IslandContentView : UserControl
         ControlsTab.IsChecked = tab == IslandTab.Controls;
         WidgetsTab.IsChecked = tab == IslandTab.Widgets;
         NotificationsTab.IsChecked = tab == IslandTab.Notifications;
+        WebsitesTab.IsChecked = tab == IslandTab.Websites;
+        CommunicationTab.IsChecked = tab == IslandTab.Communication;
+        ShortcutsTab.IsChecked = tab == IslandTab.Shortcuts;
+        AudioTab.IsChecked = tab == IslandTab.Audio;
 
         if (swapped && _expanded && !_reduced)
             SwapIn.Begin();
@@ -212,7 +238,11 @@ public sealed partial class IslandContentView : UserControl
         _widgets?.SetPillClock(_content == IslandContent.Idle && !_expanded && !_hidden && _settings.Widgets.ClockInPill);
         bool media = Media.Visibility == Visibility.Visible && _expanded && !_hidden;
         bool controls = Controls.Visibility == Visibility.Visible && _expanded && !_hidden;
-        _audio?.SetLive(media || controls); // volume is followed only while a slider for it can be seen
+        bool sound = Sound.Visibility == Visibility.Visible && _expanded && !_hidden;
+        _audio?.SetLive(media || controls || sound); // a level is followed only while it can be seen
+        _microphone?.SetLive(sound);
+        Sites.SetLive(Sites.Visibility == Visibility.Visible && _expanded && !_hidden);
+        Launch.SetLive(Launch.Visibility == Visibility.Visible && _expanded && !_hidden);
         Media.SetLive(media);
         Clips.SetLive(Clips.Visibility == Visibility.Visible && _expanded && !_hidden);
         Files.SetLive(Files.Visibility == Visibility.Visible && _expanded && !_hidden);
@@ -226,7 +256,11 @@ public sealed partial class IslandContentView : UserControl
         Arrange(swapped: true);
     }
 
-    private bool ShowsCard => _content == IslandContent.Notification && !_busy && _tabs.Shown != IslandTab.Notifications;
+    private bool ShowsCard => _content == IslandContent.Notification && !_busy && !Lists(_notifications?.Current);
+
+    /// <summary>A card is not needed over a list that already shows the same notification.</summary>
+    private bool Lists(NotificationItem? item) => _tabs.Shown == IslandTab.Notifications
+        || (_tabs.Shown == IslandTab.Communication && item is not null && MessagingApps.Includes(item.AppName));
 
     /// <summary>While the user is typing, dragging or picking files, a card waits instead of covering that.</summary>
     public void SetBusy(bool busy)

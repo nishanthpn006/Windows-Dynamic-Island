@@ -32,7 +32,7 @@ as a small black pill and expands when you point at it.
   online: it sends your chosen city's coordinates to
   [Open-Meteo](https://open-meteo.com/) (weather data by Open-Meteo.com, CC BY 4.0),
   whose free service is for non-commercial use
-- A black island with a row of icons along the top (music, notifications, file shelf, clipboard, widgets, quick controls, settings), also reachable with Ctrl+Tab and the arrow keys, and each section laid out as compact cards
+- A black island with a row of icons along the top (music, websites, notifications, communication, file shelf, clipboard, widgets, quick controls, shortcuts, audio, settings), also reachable with Ctrl+Tab and the arrow keys, and each section laid out as compact cards
 
 Clipboard history is best effort about secrets: copies that apps mark as private,
 private keys and card numbers are skipped, but not every password can be

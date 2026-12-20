@@ -1,0 +1,48 @@
+<UserControl
+    x:Class="Island.App.Island.AudioView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Padding="14,8,14,10" ColumnSpacing="10">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="128" />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <Border Background="{StaticResource IslandTileBrush}" CornerRadius="16">
+            <StackPanel VerticalAlignment="Center" Spacing="8">
+                <Button x:Name="Mic" Width="72" Height="72" CornerRadius="36" Style="{StaticResource IconButton}"
+                        HorizontalAlignment="Center" Click="OnMic">
+                    <FontIcon x:Name="MicIcon" Glyph="&#xE720;" FontSize="28" />
+                </Button>
+                <TextBlock x:Name="MicState" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock x:Name="MicHint" FontSize="10.5" HorizontalAlignment="Center"
+                           Foreground="{StaticResource IslandMutedTextBrush}" />
+            </StackPanel>
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="8">
+            <Border Background="{StaticResource IslandTileBrush}" CornerRadius="14" Padding="12,8,8,4">
+                <StackPanel>
+                    <TextBlock Text="Output" FontSize="10.5" Foreground="{StaticResource IslandMutedTextBrush}" />
+                    <TextBlock x:Name="OutputName" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Slider x:Name="Level" Maximum="100" ValueChanged="OnLevel" IsThumbToolTipEnabled="False"
+                                AutomationProperties.Name="Output volume" />
+                        <Button x:Name="Speaker" Grid.Column="1" Style="{StaticResource IconButton}" Click="OnSpeaker">
+                            <FontIcon x:Name="SpeakerIcon" Glyph="&#xE767;" FontSize="14" />
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource IslandTileBrush}" CornerRadius="14" Padding="12,8">
+                <StackPanel>
+                    <TextBlock Text="Microphone" FontSize="10.5" Foreground="{StaticResource IslandMutedTextBrush}" />
+                    <TextBlock x:Name="InputName" FontSize="12" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+            <Button x:Name="SoundSettings" Content="Sound settings" Style="{StaticResource ChipButton}" Click="OnSettings" />
+        </StackPanel>
+    </Grid>
+</UserControl>

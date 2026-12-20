@@ -1,6 +1,7 @@
 using Island.Core.Weather;
 using System.Diagnostics;
 using Island.Core;
+using Island.Core.Links;
 using Island.Core.Media;
 using Island.Core.Notifications;
 using Island.Core.Animation;
@@ -41,6 +42,7 @@ public sealed partial class IslandWindow : Window
     private readonly ClipboardFeature _clipboard;
     private readonly ShelfFeature _shelf;
     private readonly AudioService _audio = new();
+    private readonly AudioService _microphone = new(microphone: true);
     private readonly WidgetsFeature _widgets;
     private bool _picking;
     private readonly HoldSet _holds = new();
@@ -95,7 +97,12 @@ public sealed partial class IslandWindow : Window
         _shelf = new ShelfFeature(data.Path, logger);
         Body.Shelf.Attach(_shelf);
         Body.Shelf.AddRequested += PickFiles;
-        Body.Attach(_audio, () => DisplayPlacement.Choose(_displays.Displays, _settings));
+        var pins = new Pins(data.Path);
+        Body.Websites.Attach(pins);
+        Body.Launcher.Attach(pins);
+        Body.Launcher.AddRequested += PickApp;
+        HoldWhileTyping(Body.Websites.AddressBox);
+        Body.Attach(_audio, _microphone, () => DisplayPlacement.Choose(_displays.Displays, _settings));
         Body.SettingsRequested += () => SettingsRequested?.Invoke();
         _widgets = new WidgetsFeature(data.Path, logger, DispatcherQueue);
         Body.Attach(_widgets);
@@ -151,6 +158,7 @@ public sealed partial class IslandWindow : Window
             source.Dispose();
             _clipboard.Dispose();
             _audio.Dispose();
+            _microphone.Dispose();
             _widgets.Dispose();
             _notifications.Clear();
             _media.Dispose();

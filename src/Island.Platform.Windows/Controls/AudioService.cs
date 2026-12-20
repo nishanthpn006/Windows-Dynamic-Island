@@ -5,12 +5,13 @@ using Microsoft.UI.Dispatching;
 namespace Island.Platform.Windows.Controls;
 
 /// <summary>
-/// The default output's volume, through Core Audio. Listens only while live. Create and use on a UI
-/// thread; <see cref="Changed"/> arrives there too.
+/// The level of the default output, or of the default microphone for calls, through Core Audio. Listens
+/// only while live. Create and use on a UI thread; <see cref="Changed"/> arrives there too.
 /// </summary>
 public sealed class AudioService : IDisposable
 {
-    private const int Render = 0, Multimedia = 1;
+    private const int Render = 0, Capture = 1, Multimedia = 1, Communications = 2;
+    private readonly int _flow, _role;
     private static readonly Guid VolumeInterface = typeof(IAudioEndpointVolume).GUID;
 
     private readonly DispatcherQueue _queue = DispatcherQueue.GetForCurrentThread();
@@ -19,7 +20,14 @@ public sealed class AudioService : IDisposable
     private IAudioEndpointVolume? _endpoint;
     private bool _live;
 
-    public AudioService() => _callbacks = new(this);
+    public AudioService(bool microphone = false)
+    {
+        (_flow, _role) = microphone ? (Capture, Communications) : (Render, Multimedia);
+        _callbacks = new(this);
+    }
+
+    /// <summary>The device's name as Windows shows it, or null when there is none.</summary>
+    public string? DeviceName { get; private set; }
 
     /// <summary>Null when there is no output device.</summary>
     public AudioState? Current { get; private set; }
@@ -74,18 +82,46 @@ public sealed class AudioService : IDisposable
         Detach();
         try
         {
-            _devices!.GetDefaultAudioEndpoint(Render, Multimedia, out var device);
+            _devices!.GetDefaultAudioEndpoint(_flow, _role, out var device);
+            DeviceName = NameOf(device);
             var id = VolumeInterface;
             device.Activate(ref id, 23 /* CLSCTX_ALL */, 0, out var volume);
             _endpoint = (IAudioEndpointVolume)volume;
             _endpoint.RegisterControlChangeNotify(_callbacks);
         }
-        catch (COMException) // no output device
+        catch (COMException) // no such device
         {
             _endpoint = null;
+            DeviceName = null;
         }
         Refresh();
     }
+
+    private static string? NameOf(IMMDevice device)
+    {
+        try
+        {
+            device.OpenPropertyStore(0 /* read */, out var store);
+            var key = new PropertyKey { Format = new("a45c254e-df1c-4efd-8020-67d146a850e0"), Id = 14 }; // friendly name
+            store.GetValue(in key, out var value);
+            try
+            {
+                return value.Type == 31 /* text */ ? Marshal.PtrToStringUni(value.Value) : null;
+            }
+            finally
+            {
+                PropVariantClear(ref value);
+                Marshal.ReleaseComObject(store);
+            }
+        }
+        catch (COMException)
+        {
+            return null;
+        }
+    }
+
+    [DllImport("ole32.dll")]
+    private static extern int PropVariantClear(ref PropVariant value);
 
     private void Detach()
     {
@@ -142,7 +178,7 @@ public sealed class AudioService : IDisposable
 
         public void OnDefaultDeviceChanged(int flow, int role, string? id)
         {
-            if (flow == Render && role == Multimedia)
+            if (flow == owner._flow && role == owner._role)
                 owner.Later(owner.Attach);
         }
 
@@ -176,6 +212,22 @@ public sealed class AudioService : IDisposable
     private interface IMMDevice
     {
         void Activate(ref Guid id, int context, nint parameters, [MarshalAs(UnmanagedType.IUnknown)] out object instance);
+        void OpenPropertyStore(int access, out IPropertyStore properties);
+    }
+
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPropertyStore
+    {
+        void GetCount(out int count);
+        void GetAt(int index, out PropertyKey key);
+        void GetValue(in PropertyKey key, out PropVariant value);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PropVariant
+    {
+        public ushort Type, Reserved1, Reserved2, Reserved3;
+        public nint Value, Extra;
     }
 
     [ComImport, Guid("7991EEC9-7E89-4D85-8390-6C703CEC60C0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

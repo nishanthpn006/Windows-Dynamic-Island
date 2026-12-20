@@ -92,8 +92,13 @@ XAML can report the pointer at a position it left long ago when new content
 appears there, so hover is checked against the real cursor.
 
 ## Tabs
-The open island has a row of icons: Home (music), Notifications, File shelf,
-Clipboard, Widgets and Controls, then a button that opens Settings. Colours and
+The open island has a row of icons: Home (music), Websites, Notifications,
+Communication, File shelf, Clipboard, Widgets, Controls, Shortcuts and Audio,
+then a button that opens Settings. Websites and the app slots of Shortcuts are
+kept in `pins.json` (`Links/Pins.cs`): only http and https addresses and `.exe`
+or `.lnk` paths are accepted, on input and again on load. Communication lists the
+notifications whose app name is a messaging app's. Audio reuses `AudioService`,
+once for the output and once for the microphone. Colours and
 styles shared by the sections are in `Themes/IslandStyles.xaml`. Tooltips and
 lists stay inside the window region, so nothing opens in a popup that would be
 cut off. Do not put an `OpacityTransition` in a control template there: it crashed

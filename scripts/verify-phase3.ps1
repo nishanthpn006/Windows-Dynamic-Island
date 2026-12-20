@@ -326,8 +326,12 @@ try {
     [M]::keybd_event(0x11,0,0,[IntPtr]::Zero); [M]::keybd_event(0x12,0,0,[IntPtr]::Zero); Key 0x49; [M]::keybd_event(0x12,0,2,[IntPtr]::Zero); [M]::keybd_event(0x11,0,2,[IntPtr]::Zero); Wait 900
     Check 'keyboard opens on Home' (Has 'QuitButton')
     Key 0x09 -ctrl
-    Check 'Ctrl+Tab moves to Notifications' (Has 'NoNotifications')
+    Check 'Ctrl+Tab moves to Websites' (Has 'AddSite')
+    Key 0x09 -ctrl
+    Check 'and on to Notifications' (Has 'NoNotifications')
     Snap 'tabs-notifications'
+    Key 0x09 -ctrl
+    Check 'and on to Communication' (Has 'NoNotifications')
     Key 0x09 -ctrl
     Check 'and on to Files' (Has 'AddFiles')
     Key 0x09 -ctrl
@@ -338,9 +342,16 @@ try {
     Check 'and on to Controls' (Has 'Volume')
     Snap 'tabs-controls'
     Key 0x27
+    Check 'and on to Shortcuts' (Has 'Snip')
+    Key 0x27
+    Check 'and on to Audio' (Has 'SoundSettings')
+    Key 0x27
     Check 'and wraps to Home' (Has 'QuitButton')
     Key 0x25
-    Check 'left arrow goes back' (Has 'Volume')
+    Check 'left arrow goes back' (Has 'SoundSettings')
+    Key 0x25
+    Key 0x25
+    Check 'and further back' (Has 'Volume')
     Key 0x1B
     Check 'Escape closes' ((Last 'expanded=') -match 'False')
     Open-Island
