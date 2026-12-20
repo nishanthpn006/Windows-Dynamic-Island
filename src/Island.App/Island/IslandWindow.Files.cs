@@ -16,7 +16,7 @@ public sealed partial class IslandWindow
             return;
         _picking = true;
         _window.TakeFocus();
-        _controller.Send(IslandInput.Hold); // the island stays while the picker is up
+        Hold(); // the island stays while the picker is up
         try
         {
             var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(AppWindow.Id);
@@ -30,7 +30,7 @@ public sealed partial class IslandWindow
         finally
         {
             _picking = false;
-            _controller.Send(IslandInput.Release);
+            Release();
         }
     }
 
@@ -38,7 +38,7 @@ public sealed partial class IslandWindow
     {
         if (!Offers(e))
             return;
-        _controller.Send(IslandInput.Hold); // opens a closed island
+        Hold(); // opens a closed island
         Body.ShowTab(IslandTab.Files);
     }
 
@@ -74,7 +74,7 @@ public sealed partial class IslandWindow
 
     private void EndDrag()
     {
-        _controller.Send(IslandInput.Release);
+        Release();
         _controller.ReportPointer(PointerInside());
     }
 
