@@ -20,7 +20,8 @@ public sealed partial class MediaView : UserControl
     private bool _writing, _sending, _live;
     private TimeSpan? _seekTarget;
     private AudioService? _audio;
-    private bool _turning;
+    private bool _turning, _showLyrics;
+    private readonly LyricsPanel _lyrics = new() { Padding = new(18, 6, 18, 8), Visibility = Visibility.Collapsed };
 
     public MediaView()
     {
@@ -40,6 +41,9 @@ public sealed partial class MediaView : UserControl
         var letGo = new PointerEventHandler((_, _) => _turning = false);
         Volume.AddHandler(PointerReleasedEvent, letGo, true);
         Volume.AddHandler(PointerCaptureLostEvent, letGo, true);
+
+        Root.Children.Add(_lyrics);
+        _lyrics.Closed += () => ShowLyrics(false);
     }
 
     /// <summary>True while a thumb is being dragged.</summary>
@@ -48,6 +52,8 @@ public sealed partial class MediaView : UserControl
     public bool IsDragging => IsSeeking || _turning;
 
     public Control DefaultFocus => PlayPause;
+
+    internal void Attach(LyricsService lyrics) => _lyrics.Attach(lyrics);
 
     public void Attach(IMediaSessionService service) => _service = service;
 
@@ -68,6 +74,7 @@ public sealed partial class MediaView : UserControl
         ToolTipService.SetToolTip(TitleText, TitleText.Text);
         StatusText.Text = $"{media.State} · {media.SourceName}";
         _artwork.Show(media.Artwork);
+        _lyrics.Show(media);
 
         bool playing = media.State == PlaybackState.Playing;
         PlayPauseIcon.Glyph = playing ? "\uF8AE" : "\uF5B0";
@@ -94,6 +101,19 @@ public sealed partial class MediaView : UserControl
             IsSeeking = false;
         ShowPosition();
         UpdateClock();
+        _lyrics.SetLive(live && _showLyrics);
+    }
+
+    private void OnLyrics(object sender, RoutedEventArgs e) => ShowLyrics(true);
+
+    private void ShowLyrics(bool show)
+    {
+        _showLyrics = show;
+        Playing.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        _lyrics.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        _lyrics.SetLive(_live && show);
+        if (!show)
+            LyricsButton.Focus(FocusState.Programmatic);
     }
 
     private void ShowVolume()

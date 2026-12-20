@@ -118,6 +118,8 @@ public sealed partial class IslandContentView : UserControl
         Controls.Attach(audio, display);
     }
 
+    internal void Attach(LyricsService lyrics) => Media.Attach(lyrics);
+
     internal void Attach(WidgetsFeature widgets)
     {
         _widgets = widgets;
@@ -165,6 +167,7 @@ public sealed partial class IslandContentView : UserControl
         (_expanded, _hidden, _reduced) = (expanded, hidden, reducedMotion);
         Details.IsHitTestVisible = expanded;
         CardRowScroll.Still = reducedMotion || _settings.ReduceMotion;
+        LyricsPanel.Still = CardRowScroll.Still;
         UpdateActivity();
     }
 

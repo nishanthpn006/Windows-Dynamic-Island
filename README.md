@@ -22,6 +22,8 @@ as a small black pill and expands when you point at it.
 - Repositions when the display arrangement or scaling changes, or on resume
 - Hides while another program is fullscreen on its monitor
 - Tray icon (Settings, Hide/Show, Quit) and a settings window
+- Lyrics for the playing track from LRCLIB, following playback when synced
+  (opening the view sends the title, artist, album and length to lrclib.net)
 - Now Playing for apps that use Windows media controls: artwork, title, artist,
   progress, play, pause, previous, next and seek
 - A notification card with queueing and dismissal

@@ -78,6 +78,17 @@ artwork is missing. Titles and artists are never logged.
 `MediaRules.Choose` (Core) prefers playing over paused, then the session already
 shown, then the one Windows calls current.
 
+### Lyrics
+The Lyrics view (`LyricsPanel`) asks LRCLIB (`lrclib.net`, no key) through
+`LyricsService` in Core, only while the view can be seen and after a track has
+stayed for 0.6 s. The request carries title, artist, album and length, and
+nothing about the user. `/api/get` is tried first, then `/api/search`; a result
+is used only if the title, an artist and the length (within 3 s) match, and a
+synced one is preferred. Answers are kept in `lyrics.json` in the data folder
+(200 tracks; "nothing found" for one day). Failures are not kept, and a 429 is
+obeyed. The current line comes from the position Windows reports, with one timer
+set for the next line, so there is no separate clock to drift.
+
 ## Content and priority
 `IslandContentView` lays out exactly one of idle, media or notification, so
 cards cannot overlap. A notification covers media; media returns when the queue

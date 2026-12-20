@@ -36,6 +36,7 @@ public sealed partial class IslandWindow : Window
     private readonly DisplayPlacement _placement = new();
     private readonly FullscreenMonitor _fullscreen;
     private readonly MediaSessionService _media;
+    private readonly LyricsService _words;
     private readonly INotificationSource _source;
     private readonly NotificationQueue _notifications;
     private readonly Coordinator _coordinator;
@@ -100,6 +101,8 @@ public sealed partial class IslandWindow : Window
         Body.Shelf.AddRequested += PickFiles;
         var pins = new Pins(data.Path);
         _icons = new SiteIcons(data.Path);
+        _words = new LyricsService(data.Path);
+        Body.Attach(_words);
         Body.Websites.Attach(pins, _icons);
         Body.Websites.TypingRequested += () =>
         {
@@ -181,6 +184,7 @@ public sealed partial class IslandWindow : Window
             _widgets.Dispose();
             _notifications.Clear();
             _media.Dispose();
+            _words.Dispose();
             CompositionTarget.Rendering -= OnFrame;
         };
 
