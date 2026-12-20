@@ -130,27 +130,38 @@ try {
     $mid = [int]($bmp.Width / 2)
     function Get-Rgb($x, $y) { $c = $bmp.GetPixel($x, $y); "$($c.R),$($c.G),$($c.B)" }
     Assert-That 'settings were loaded' ((Get-Log) -match "settings mode=$Mode theme=$Theme")
-    Assert-That 'pill has the theme colour' (Test-Fill (Get-Rgb ($mid - (Px 60)) (Px 26))) "($(Get-Rgb ($mid - (Px 60)) (Px 26)))"
-    if ($Mode -eq 'Notch') {
-        $seam = @(-90, -45, 0, 45, 90 | Where-Object { -not (Test-Fill (Get-Rgb ($mid + (Px $_)) 0)) })
-        Assert-That 'notch touches the top edge with no seam' ($seam.Count -eq 0)
-        Assert-That 'top corner is square' (Test-Fill (Get-Rgb ($mid - (Px 96)) (Px 1)))
-    } else {
-        Assert-That 'gap above pill is transparent' ((Get-Rgb $mid (Px 3)) -eq '255,0,255')
-        Assert-That 'top corner is rounded' ((Get-Rgb ($mid - (Px 99)) (Px 9)) -eq '255,0,255')
-    }
-    Assert-That 'bottom corner is rounded' ((Get-Rgb ($mid - (Px 99)) (Px ($gap + 35))) -eq '255,0,255')
-    Assert-That 'area under pill is transparent' ((Get-Rgb $mid (Px ($gap + 41))) -eq '255,0,255')
+    $drawn = @(foreach ($x in -90, -45, 0, 45, 90) { foreach ($y in 1, 10, 26, 40) {
+                if ((Get-Rgb ($mid + (Px $x)) (Px $y)) -ne '255,0,255') { "$x,$y" } } })
+    Assert-That 'the idle island is completely invisible' ($drawn.Count -eq 0) "($($drawn -join ' '))"
     $bmp.Dispose()
+    Assert-That 'and clicks pass through where it waits' ((Get-Owner $cx (Px 26)) -ne $app.Id)
 
-    Assert-That 'pill receives the pointer' ((Get-Owner $cx (Px 26)) -eq $app.Id)
-    Assert-That 'beside the pill passes through' ((Get-Owner ($r.L + 20) (Px 26)) -ne $app.Id)
-    Assert-That 'below the pill passes through' ((Get-Owner $cx (Px 100)) -ne $app.Id)
+    Move-Pointer $cx 1; Wait-Pumping 900
+    Assert-That 'the screen edge opens it' ((Get-LastState) -eq 'Expanded') "($(Get-LastState))"
+    $bmp = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+    $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size); $g.Dispose()
+    $bmp.Save((Join-Path $OutDir 'expanded.png'))
+    Assert-That 'the open island has the theme colour' (Test-Fill (Get-Rgb ($mid - (Px 200)) (Px ($gap + 100)))) "($(Get-Rgb ($mid - (Px 200)) (Px ($gap + 100))))"
+    if ($Mode -eq 'Notch') {
+        $seam = @(-200, -120, 0, 120, 200 | Where-Object { -not (Test-Fill (Get-Rgb ($mid + (Px $_)) 0)) })
+        Assert-That 'notch touches the top edge with no seam' ($seam.Count -eq 0)
+        Assert-That 'top corner is square' (Test-Fill (Get-Rgb ($mid - (Px 226)) (Px 1)))
+    } else {
+        Assert-That 'gap above the island is transparent' ((Get-Rgb $mid (Px 3)) -eq '255,0,255')
+        Assert-That 'top corner is rounded' ((Get-Rgb ($mid - (Px 229)) (Px 9)) -eq '255,0,255')
+    }
+    Assert-That 'bottom corner is rounded' ((Get-Rgb ($mid - (Px 229)) (Px ($gap + 195))) -eq '255,0,255')
+    $bmp.Dispose()
+    Assert-That 'open island receives the pointer' ((Get-Owner $cx (Px 26)) -eq $app.Id)
+    Assert-That 'beside the island passes through' ((Get-Owner ($r.L + 4) (Px 26)) -ne $app.Id)
+    Assert-That 'below the island passes through' ((Get-Owner $cx (Px ($gap + 215))) -ne $app.Id)
+    [U]::SetCursorPos($away[0], $away[1]) | Out-Null; Wait-Pumping 1200
+    Assert-That 'it disappears again' ((Get-Owner $cx (Px 26)) -ne $app.Id -and (Get-LastState) -eq 'Collapsed')
 
     $expandedOk = 0; $collapsedOk = 0
     foreach ($i in 1..$FastExits) {
         $opened = Get-Count 'expanded=True'; $closed = Get-Count 'expanded=False'
-        Move-Pointer $cx (Px 26); Wait-Pumping 1100   # 600 ms before opening when there is a clock
+        Move-Pointer $cx (Px 26); Wait-Pumping 600
         if ((Get-Count 'expanded=True') -gt $opened) { $expandedOk++ }
         [U]::SetCursorPos($away[0], $away[1]) | Out-Null   # one jump, no movement afterwards
         Wait-Pumping 1200
@@ -206,7 +217,11 @@ try {
         $visible = [U]::IsWindowVisible($h)
         $name = if ($case[1]) { 'hides over a fullscreen window' } else { 'stays over a maximised window' }
         Assert-That $name ($visible -ne $case[1]) "(visible=$visible)"
-        if (-not $case[1]) { Assert-That 'is drawn above the maximised window' ((Get-Owner $cx (Px 26)) -eq $app.Id) }
+        if (-not $case[1]) {
+            Move-Pointer $cx (Px 26); Wait-Pumping 600
+            Assert-That 'is drawn above the maximised window' ((Get-Owner $cx (Px 26)) -eq $app.Id)
+            [U]::SetCursorPos($away[0], $away[1]) | Out-Null; Wait-Pumping 1200
+        }
         $other.Close(); Wait-Pumping 800
         Assert-That "is visible after closing it" ([U]::IsWindowVisible($h))
         Assert-That 'and still topmost' (Test-OnTop)
@@ -214,6 +229,7 @@ try {
 
     # Switching between ordinary windows, each taking the foreground in turn.
     $others = foreach ($i in 1..3) { $w = New-Object Windows.Forms.Form; $w.StartPosition = 'Manual'; $w.Bounds = New-Object Drawing.Rectangle 0, 0, $screen.Width, ([int]($screen.Height / 2)); $w.Show(); $w }
+    Send-Keys 0x11, 0x12, 0x49; Wait-Pumping 900   # pinned open, so there is something to cover
     $covered = 0
     foreach ($i in 1..9) {
         $others[$i % 3].Activate(); Wait-Pumping 250
@@ -222,6 +238,7 @@ try {
     foreach ($w in $others) { $w.Close() }
     Wait-Pumping 500
     Assert-That 'stays above windows as they are switched' ($covered -eq 0) "($covered/9 covered)"
+    Send-Keys 0x11, 0x12, 0x49; Wait-Pumping 900
     # Whatever clears the topmost flag, switching windows must bring the island back.
     [U]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x13) | Out-Null
     $demoted = -not (Test-OnTop)

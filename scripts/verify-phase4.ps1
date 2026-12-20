@@ -80,7 +80,7 @@ Start-Island 'island-widgets' @{ Version = 1; MediaEnabled = $false; Notificatio
     @{ Kind = 'Memory'; Expanded = $true }, @{ Kind = 'Gpu'; Expanded = $true }, @{ Kind = 'Network' }) } }
 try {
     Wait 1500
-    Check 'the idle pill shows the time' ([bool]((Texts) -match '^\d{1,2}:\d{2}')) ((Texts) -join ' ')
+    Check 'the idle island holds no clock' (-not ((Texts) -match '^\d{1,2}:\d{2}')) ((Texts) -join ' ')
     Check 'nothing sampled while closed' (-not ((Get-Log) -match 'widgets sampling=True'))
     Open-Widgets
     $texts = Texts
@@ -119,11 +119,10 @@ $items = @(
     @{ Kind = 'Battery'; Enabled = $false }, @{ Kind = 'Date'; Enabled = $false }, @{ Kind = 'Gpu'; Enabled = $false })
 [M]::SetCursorPos(200, 800) | Out-Null
 Start-Island 'island-widgets2' @{ Version = 1; MediaEnabled = $false; NotificationsEnabled = $false; Widgets = @{
-    Items = $items; MonitoringEnabled = $false; ClockFormat = 'Hours12'; Seconds = $true; ClockInPill = $false; SpeedUnit = 'Megabytes'
+    Items = $items; MonitoringEnabled = $false; ClockFormat = 'Hours12'; Seconds = $true; SpeedUnit = 'Megabytes'
     Place = @{ Name = 'Oslo'; Country = 'Norway'; Latitude = 59.91; Longitude = 10.75 } } }
 try {
     Wait 1500
-    Check 'no time on the pill when turned off' (-not ((Texts) -match '^\d{1,2}:\d{2}'))
     Open-Widgets; Wait 3000
     $texts = @(Texts); Snap 'widgets-configured'
     $all = $texts -join '|'
@@ -138,9 +137,6 @@ try {
     [M]::SetCursorPos(200, 800) | Out-Null; Wait 1500
 
     [T]::PostMessage([T]::FindWindow('STATIC', 'IslandTray'), 0x8001, [IntPtr]::Zero, [IntPtr]0x400) | Out-Null; Wait 2500
-    $toggle = (Get-Ui 'ClockInPill').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
-    $toggle.Toggle(); Wait 1200
-    Check 'the pill clock setting is saved' ((& $saved).ClockInPill -eq $true)
     Check 'the order is kept by the settings window' ((& $saved).Items[0].Kind -eq 'Weather')
     $down = @(Find-All ([Windows.Automation.AutomationElement]::NameProperty) 'Move down Weather')[0]
     $down.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Wait 1200

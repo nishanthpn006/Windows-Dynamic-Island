@@ -54,7 +54,7 @@ public sealed partial class IslandWindow : Window
     private readonly DispatcherQueueTimer _pointerWatch;
     private double _lastFrame, _longestGap;
     private int _frames;
-    private bool _animating, _shown;
+    private bool _animating, _shown, _dragProbe;
     private readonly Spring _height = new(unit: 200); // pixels
 
     public IslandWindow(ILogger<IslandWindow> logger, SettingsStore store, INotificationSource source, DataDirectory data)
@@ -118,11 +118,13 @@ public sealed partial class IslandWindow : Window
         {
             Body.Refresh(_settings); // first, so an opening island already holds the new content
             _coordinator.MediaChanged(_media.Current, _settings);
+            ShowClosed();
         };
         _notifications.Changed += () =>
         {
             Body.Refresh(_settings);
             _coordinator.NotificationsChanged(_settings);
+            ShowClosed();
         };
         source.Arrived += item =>
         {
@@ -144,7 +146,12 @@ public sealed partial class IslandWindow : Window
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Body.Warmup.Opacity = _animator.ContentOpacity);
         };
 
-        // XAML can miss the exit when the pointer leaves quickly, so check while open. Stopped otherwise.
+        // A closed island is not there to be pointed at, so Windows reports the mouse itself.
+        _window.MouseMoved += OnMouseMoved;
+        if (!_window.WatchMouse())
+            _logger.LogWarning("Mouse input could not be watched; only Ctrl+Alt+I opens the island");
+
+        // A backstop for a pointer moved without mouse input, such as by another program. Stopped when closed.
         _pointerWatch = DispatcherQueue.CreateTimer();
         _pointerWatch.Interval = TimeSpan.FromMilliseconds(250);
         _pointerWatch.Tick += (_, _) => CheckPointer();
@@ -159,6 +166,7 @@ public sealed partial class IslandWindow : Window
             _hotkey.Dispose();
             _displays.Dispose();
             _fullscreen.Dispose();
+            _window.MouseMoved -= OnMouseMoved;
             _pointerWatch.Stop();
             scheduler.Cancel();
             Body.Stop();
@@ -193,7 +201,9 @@ public sealed partial class IslandWindow : Window
     {
         _settings = settings;
         Pill.Background = IslandThemes.Surface(settings.Theme);
+        RefreshBody();
         Apply();
+        _controller.LeaveDelay = TimeSpan.FromMilliseconds(Math.Clamp(settings.LeaveDelayMilliseconds, 0, 2000));
         _notifications.Duration = TimeSpan.FromSeconds(settings.NotificationSeconds);
         if (!settings.NotificationsEnabled)
             _notifications.Clear();
@@ -205,6 +215,7 @@ public sealed partial class IslandWindow : Window
         Body.QuickControls.Show(settings);
         Body.Clipboard.SetEnabled(settings.ClipboardEnabled);
         RefreshBody();
+        ShowClosed();
         if (_shown)
         {
             Position();
@@ -284,6 +295,7 @@ public sealed partial class IslandWindow : Window
         else
         {
             _controller.Send(IslandInput.Restore);
+            UpdateRegion();
             _window.Show();
         }
         Body.SetState(_controller.Expanded, _suppressed, ReducedMotion);
@@ -300,6 +312,13 @@ public sealed partial class IslandWindow : Window
     }
 
     private bool ReducedMotion => _settings.ReduceMotion || !MotionPreference.AnimationsEnabled;
+
+    /// <summary>A closed island appears or vanishes as what it has to indicate comes and goes.</summary>
+    private void ShowClosed()
+    {
+        Apply();
+        UpdateRegion();
+    }
 
     private void RefreshBody()
     {
@@ -318,28 +337,19 @@ public sealed partial class IslandWindow : Window
         _logger.LogInformation("positioned {Bounds}", _window.Bounds);
     }
 
-    /// <summary>Full size while open or moving, so nothing is clipped mid-transition.</summary>
-    private PixelRect CurrentRegion() => IslandLayout.Region(
-        IslandLayout.Shape(_settings.Mode, _controller.Expanded || _animating ? 1 : 0, _animating ? Math.Max(_height.Value, _height.Target) : Body.ExpandedHeight),
-        _window.Bounds, _window.Scale);
+    /// <summary>Whether anything may be seen of a closed island.</summary>
+    private bool ClosedButShown => Body.HasIndicator;
+
+    /// <summary>Full size while open or moving, so nothing is clipped mid-transition. Else nothing at all.</summary>
+    private PixelRect CurrentRegion() =>
+        _controller.Expanded || _animating ? Region(1, _animating ? Math.Max(_height.Value, _height.Target) : Body.ExpandedHeight)
+        : ClosedButShown || _dragProbe ? Region(0, Body.ExpandedHeight)
+        : default;
+
+    private PixelRect Region(double progress, double height) => IslandLayout.Region(
+        IslandLayout.Shape(_settings.Mode, progress, height), _window.Bounds, _window.Scale);
 
     private void UpdateRegion() => _window.SetInteractiveRegion(CurrentRegion());
-
-    // XAML reports a pointer long gone when new content appears where it last saw one, so ask Windows.
-    private void OnPointerOver(object sender, PointerRoutedEventArgs e)
-    {
-        if (!PointerInside())
-            return;
-        _controller.HoverDelay = Body.HasClock ? IslandController.ClockDelay : IslandController.OpenDelay;
-        _controller.Send(IslandInput.PointerEntered);
-    }
-
-    private void OnPointerExited(object sender, PointerRoutedEventArgs e)
-    {
-        // XAML also reports an exit while the pointer rests on the closed island, so ask Windows again.
-        if (!Body.IsSeeking && !(_controller.State == IslandState.OpenPending && PointerInside()))
-            _controller.Send(IslandInput.PointerExited);
-    }
 
     private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
@@ -371,7 +381,6 @@ public sealed partial class IslandWindow : Window
     {
         _logger.LogInformation("state={State}", state);
         Body.SetPeeking(state == IslandState.Peeking);
-        Body.SetHovering(state == IslandState.OpenPending);
         if (state is IslandState.Collapsed or IslandState.Hidden)
         {
             _holds.Clear();
@@ -379,8 +388,7 @@ public sealed partial class IslandWindow : Window
         }
         // A card stays while the pointer is on the island.
         _notifications.Hold(state is IslandState.Expanded);
-        // Also while waiting to open: a pointer that left quickly must not open the island.
-        if (state is IslandState.OpenPending or IslandState.Expanded or IslandState.ClosePending)
+        if (state is IslandState.Expanded or IslandState.ClosePending)
             _pointerWatch.Start();
         else
             _pointerWatch.Stop();
@@ -392,13 +400,35 @@ public sealed partial class IslandWindow : Window
             _controller.ReportPointer(PointerInside());
     }
 
+    private void OnMouseMoved()
+    {
+        if (_suppressed || !_shown)
+            return;
+
+        // A button held elsewhere is someone dragging a window or selecting text across the top of the
+        // screen. Opening would cover Windows' own snap layouts, so only make room for a file to be dropped.
+        bool dragging = !_controller.Expanded && IslandWindowInterop.MouseButtonDown;
+        bool probe = dragging && PointerInside();
+        if (probe != _dragProbe)
+        {
+            _dragProbe = probe;
+            Apply();
+            UpdateRegion();
+        }
+        if (!dragging)
+            CheckPointer();
+    }
+
+    /// <summary>Over the open island, or over the place at the top of the screen where a closed one waits.</summary>
     private bool PointerInside()
     {
         if (IslandWindowInterop.CursorPosition is not var (x, y))
             return false;
 
-        var region = CurrentRegion().Offset(_window.Bounds.X, _window.Bounds.Y);
-        return region.Contains(x, y);
+        // Not the drawn region: that is empty while closed, and still large while closing.
+        var area = _controller.Expanded ? Region(1, _animating ? Math.Max(_height.Value, _height.Target) : Body.ExpandedHeight)
+            : Region(0, Body.ExpandedHeight);
+        return area.Offset(_window.Bounds.X, _window.Bounds.Y).Contains(x, y);
     }
 
     private void OnExpandedChanged(bool expanded)
@@ -501,6 +531,8 @@ public sealed partial class IslandWindow : Window
         Pill.Margin = new Thickness(0, shape.TopGap, 0, 0);
         Pill.CornerRadius = new CornerRadius(shape.TopRadius, shape.TopRadius, shape.BottomRadius, shape.BottomRadius);
         Pill.BorderThickness = new Thickness(1, shape.TopGap > 0 ? 1 : 0, 1, 1); // a notch has no edge against the screen
+        // Solid as soon as it starts to open; fades as the last of it closes; unseen under a file drag.
+        Pill.Opacity = _controller.Expanded || ClosedButShown ? 1 : Math.Clamp(_animator.Progress * 4, 0, 1);
         Body.ApplyProgress(_animator.Progress, _animator.ContentOpacity);
     }
 }

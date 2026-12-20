@@ -20,6 +20,21 @@ internal static class Native
     [DllImport("user32.dll")] public static extern bool RegisterHotKey(nint hwnd, int id, uint modifiers, uint key);
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(nint hwnd, int id);
     [DllImport("user32.dll")] public static extern nint GetForegroundWindow();
+
+    public const uint WM_INPUT = 0x00FF;
+    public const uint RIDEV_INPUTSINK = 0x100;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RAWINPUTDEVICE
+    {
+        public ushort UsagePage, Usage;
+        public uint Flags;
+        public nint Target;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] devices, uint count, uint size);
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
     public static extern bool SystemParametersInfo(uint action, uint param, out int value, uint flags);

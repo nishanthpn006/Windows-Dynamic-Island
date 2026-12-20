@@ -84,6 +84,7 @@ public sealed partial class IslandWindow
             _recordingClock ??= CreateRecordingClock();
             _recordingClock.Start();
             ShowRecordingTime();
+            ShowClosed();
             Body.Launcher.Say("Recording this screen, without sound.");
             _logger.LogInformation("recording started");
         }
@@ -121,6 +122,7 @@ public sealed partial class IslandWindow
             _recorder = null;
             _recordingBusy = false;
             Body.ShowRecording(null);
+            ShowClosed();
         }
     }
 

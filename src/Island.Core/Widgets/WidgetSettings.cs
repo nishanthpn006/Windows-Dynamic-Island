@@ -12,8 +12,6 @@ public sealed record WidgetSettings(
     SpeedUnit SpeedUnit = SpeedUnit.Auto,
     ClockFormat ClockFormat = ClockFormat.System,
     bool Seconds = false,
-    bool ClockInPill = true,
-    bool BatteryWarning = true,
     Place? Place = null,
     int WeatherMinutes = 30)
 {

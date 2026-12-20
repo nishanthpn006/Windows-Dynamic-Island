@@ -10,9 +10,7 @@ public interface IDelayScheduler
 /// <summary>Connects the state machine to a delay timer and announces when the island opens or closes.</summary>
 public sealed class IslandController(IDelayScheduler scheduler)
 {
-    public static readonly TimeSpan OpenDelay = TimeSpan.FromMilliseconds(80);
-    /// <summary>Used while the closed island has a clock to show, which opening at once would cover.</summary>
-    public static readonly TimeSpan ClockDelay = TimeSpan.FromMilliseconds(600);
+    /// <summary>The usual grace period before an island the pointer has left closes.</summary>
     public static readonly TimeSpan CloseDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly IslandStateMachine _machine = new();
@@ -22,8 +20,10 @@ public sealed class IslandController(IDelayScheduler scheduler)
 
     public IslandState State => _machine.State;
 
-    /// <summary>How long the pointer rests on a closed island before it opens.</summary>
-    public TimeSpan HoverDelay { get; set; } = OpenDelay;
+    /// <summary>How long after the pointer leaves before the island closes.</summary>
+    public TimeSpan LeaveDelay { get; set; } = CloseDelay;
+
+    private bool _pointerInside;
 
     /// <summary>Raised on every state change, including ones that leave the island open.</summary>
     public event Action<IslandState>? StateChanged;
@@ -37,11 +37,8 @@ public sealed class IslandController(IDelayScheduler scheduler)
         Transition transition = _machine.Handle(input);
         switch (transition.Delay)
         {
-            case DelayRequest.StartOpen:
-                scheduler.Start(HoverDelay, () => Send(IslandInput.OpenDelayElapsed));
-                break;
             case DelayRequest.StartClose:
-                scheduler.Start(CloseDelay, () => Send(IslandInput.CloseDelayElapsed));
+                scheduler.Start(LeaveDelay, () => Send(IslandInput.CloseDelayElapsed));
                 break;
             case DelayRequest.Cancel:
                 scheduler.Cancel();
@@ -51,14 +48,28 @@ public sealed class IslandController(IDelayScheduler scheduler)
         if (State != before)
             StateChanged?.Invoke(State);
 
-        if (transition.Expanded == Expanded)
-            return;
+        if (transition.Expanded != Expanded)
+        {
+            Expanded = transition.Expanded;
+            ExpandedChanged?.Invoke(Expanded);
+        }
 
-        Expanded = transition.Expanded;
-        ExpandedChanged?.Invoke(Expanded);
+        // Hover opens at once: a timer, even a short one, would only be felt as lag.
+        if (transition.Delay == DelayRequest.StartOpen)
+            Send(IslandInput.OpenDelayElapsed);
     }
 
-    /// <summary>Reports where the pointer really is, in case the UI missed an enter or exit event.</summary>
-    public void ReportPointer(bool inside) =>
-        Send(inside ? IslandInput.PointerEntered : IslandInput.PointerExited);
+    /// <summary>
+    /// Where the pointer is now. Only arriving opens: a dismissed island does not reopen under a pointer
+    /// that never left.
+    /// </summary>
+    public void ReportPointer(bool inside)
+    {
+        bool arrived = inside && !_pointerInside;
+        _pointerInside = inside;
+        if (arrived)
+            Send(IslandInput.PointerEntered);
+        else if (!inside)
+            Send(IslandInput.PointerExited);
+    }
 }

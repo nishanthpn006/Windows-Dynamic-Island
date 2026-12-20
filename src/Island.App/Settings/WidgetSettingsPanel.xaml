@@ -14,8 +14,6 @@
         <ComboBox x:Name="Units" Header="Network speed units" HorizontalAlignment="Stretch" SelectionChanged="OnChanged" />
         <ComboBox x:Name="TimeFormat" Header="Time format" HorizontalAlignment="Stretch" SelectionChanged="OnChanged" />
         <ToggleSwitch x:Name="ShowSeconds" Header="Show seconds in the time widget" Toggled="OnChanged" />
-        <ToggleSwitch x:Name="ClockInPill" Header="Show the time when you point at the closed island" Toggled="OnChanged" />
-        <ToggleSwitch x:Name="BatteryWarning" Header="Warn on the closed island when the battery is low" Toggled="OnChanged" />
 
         <TextBlock Text="Weather" Style="{ThemeResource BodyStrongTextBlockStyle}" />
         <TextBlock TextWrapping="Wrap" Opacity="0.7"

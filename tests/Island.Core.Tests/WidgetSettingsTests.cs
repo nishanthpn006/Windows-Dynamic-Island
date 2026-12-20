@@ -66,7 +66,7 @@ public sealed class WidgetSettingsTests : IDisposable
         var widgets = new WidgetSettings(
             Items: WidgetList.Move(WidgetList.Defaults, WidgetKind.Clock, -5), RefreshSeconds: 5, Graphs: false,
             GpuName: "Adapter", SpeedUnit: SpeedUnit.Megabytes, ClockFormat: ClockFormat.Hours12, Seconds: true,
-            ClockInPill: false, BatteryWarning: false, Place: new Place("Chennai", "India", 13.08, 80.27), WeatherMinutes: 60);
+            Place: new Place("Chennai", "India", 13.08, 80.27), WeatherMinutes: 60);
         store.Save(new IslandSettings { Widgets = widgets });
 
         var loaded = store.Load().Widgets;

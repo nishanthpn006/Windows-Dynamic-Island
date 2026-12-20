@@ -34,7 +34,8 @@ public sealed record IslandSettings(
     bool ShelfThumbnails = true,
     bool ShowVolume = true,
     bool ShowBrightness = true,
-    IReadOnlyList<string>? HiddenShortcuts = null)
+    IReadOnlyList<string>? HiddenShortcuts = null,
+    int LeaveDelayMilliseconds = 300)
 {
     public const int CurrentVersion = 1;
 

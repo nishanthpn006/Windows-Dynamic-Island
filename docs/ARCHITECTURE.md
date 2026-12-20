@@ -91,6 +91,14 @@ the playback bars step on a 150 ms timer, and only while visible.
 XAML can report the pointer at a position it left long ago when new content
 appears there, so hover is checked against the real cursor.
 
+A closed island is not there to be pointed at: the window stays shown but its
+region is empty, so nothing is drawn or blocks clicks. Raw mouse input
+(`RIDEV_INPUTSINK`) reports movement over other windows without polling or a
+system-wide hook, and the cursor is compared with the collapsed footprint from
+the screen edge down. Only arriving there opens it, so a dismissed island does not
+reopen under a still pointer. A button held elsewhere never opens it (that would
+cover snap layouts); the footprint takes input unseen so a file drag can.
+
 ## Tabs
 The open island has a row of icons: Home (music), Websites, Notifications,
 Communication, File shelf, Clipboard, Widgets, Controls, Shortcuts and Audio,

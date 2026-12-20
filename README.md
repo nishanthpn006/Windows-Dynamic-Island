@@ -13,8 +13,10 @@ as a small black pill and expands when you point at it.
 - Borderless, always-on-top, transparent island window
 - Clicks outside the pill reach the windows behind it
 - Hover to expand, move away to collapse, with spring animation
-- The closed island shows nothing while idle; pointing at it fades in the time,
-  and it opens if the pointer stays (0.6 s when there is a clock, else at once)
+- Invisible while idle: nothing is drawn and clicks pass through. Moving the
+  pointer to the top centre of the screen opens it at once. The only things shown
+  while closed are a recording in progress and notifications set to stay compact
+- The pause before closing is `LeaveDelayMilliseconds` in settings.json (300)
 - Does not take focus on launch or on hover
 - Click to pin, keyboard toggle, and reduced motion
 - Repositions when the display arrangement or scaling changes, or on resume

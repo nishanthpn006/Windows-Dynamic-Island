@@ -1,5 +1,4 @@
 using Island.Core.Widgets;
-using BatteryRules = Island.Core.Widgets.Battery;
 using Island.Core;
 using Island.Core.Display;
 using Island.Platform.Windows.Controls;
@@ -29,7 +28,7 @@ public sealed partial class IslandContentView : UserControl
     private readonly ImageBytes _backdrop;
     private readonly TabSelection _tabs = new();
     private bool _expanded, _hidden, _reduced, _busy;
-    private bool _hovering;
+    private bool _recording;
     private IslandSettings _settings = new();
 
     public IslandContentView()
@@ -100,7 +99,6 @@ public sealed partial class IslandContentView : UserControl
     /// <summary>Stops the timers; a late tick would crash the process on exit.</summary>
     public void Stop()
     {
-        Compact.SetBouncing(false);
         Media.SetLive(false);
         Controls.SetLive(false);
         Widgets.SetLive(false);
@@ -124,36 +122,21 @@ public sealed partial class IslandContentView : UserControl
     {
         _widgets = widgets;
         Widgets.Attach(widgets);
-        widgets.Updated += ShowPill;
     }
 
-    /// <summary>The closed island has a clock that pointing at it reveals.</summary>
-    public bool HasClock => _content == IslandContent.Idle && _settings.Widgets.ClockInPill;
+    /// <summary>
+    /// The only things a closed island shows: a recording in progress, and a notification the user chose
+    /// to keep compact. Otherwise it is not there at all.
+    /// </summary>
+    public bool HasIndicator => _recording
+        || (_content == IslandContent.Notification && _settings.NotificationDisplay == NotificationDisplay.StayCompact);
 
     /// <summary>Null when not recording.</summary>
     public void ShowRecording(string? elapsed)
     {
+        _recording = elapsed is not null;
         Compact.ShowRecording(elapsed);
         Launch.ShowRecording(elapsed);
-    }
-
-    /// <summary>The pointer is resting on the closed island.</summary>
-    public void SetHovering(bool hovering)
-    {
-        if (hovering == _hovering)
-            return;
-        _hovering = hovering;
-        Compact.RevealClock(hovering, animate: !_reduced && !_settings.ReduceMotion);
-        UpdateActivity();
-    }
-
-    private void ShowPill()
-    {
-        bool idle = _content == IslandContent.Idle;
-        var battery = _widgets?.Battery;
-        Compact.ShowIdle(
-            HasClock ? ClockText.Time(DateTime.Now, _settings.Widgets.ClockFormat, seconds: false) : null,
-            idle && _settings.Widgets.BatteryWarning && BatteryRules.IsLow(battery) ? Format.Percent(battery!.Percent) : null);
     }
 
     public void Refresh(IslandSettings settings)
@@ -173,8 +156,7 @@ public sealed partial class IslandContentView : UserControl
             Media.Show(media!);
         else if (content == IslandContent.Notification)
             Card.Show(notification!, settings.NotificationPreviews);
-        Compact.Show(content, media, notification);
-        ShowPill();
+        Compact.Show(content, notification);
         Arrange(swapped);
     }
 
@@ -199,7 +181,7 @@ public sealed partial class IslandContentView : UserControl
     public void ApplyProgress(double progress, double contentOpacity)
     {
         Details.Opacity = contentOpacity;
-        double compact = Math.Clamp(1 - progress * 2, 0, 1);
+        double compact = HasIndicator ? Math.Clamp(1 - progress * 2, 0, 1) : 0;
         Compact.Opacity = compact;
     }
 
@@ -253,9 +235,6 @@ public sealed partial class IslandContentView : UserControl
     /// <summary>Nothing animates or ticks unless it can be seen.</summary>
     private void UpdateActivity()
     {
-        bool playing = _content == IslandContent.Media && _media?.Current?.State == PlaybackState.Playing;
-        Compact.SetBouncing(playing && !_expanded && !_hidden && !_reduced && !_settings.ReduceMotion);
-        _widgets?.SetPillClock(HasClock && _hovering && !_expanded && !_hidden); // only a clock in view ticks
         bool media = Media.Visibility == Visibility.Visible && _expanded && !_hidden;
         bool controls = Controls.Visibility == Visibility.Visible && _expanded && !_hidden;
         bool sound = Sound.Visibility == Visibility.Visible && _expanded && !_hidden;

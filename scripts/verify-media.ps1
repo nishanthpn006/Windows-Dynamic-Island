@@ -19,6 +19,10 @@ public static class M {
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  public static uint Owner(int x, int y) { uint p; GetWindowThreadProcessId(WindowFromPoint(new POINT { X = x, Y = y }), out p); return p; }
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
 }
 '@
@@ -122,6 +126,7 @@ try {
     Assert-That 'session detected with artwork' (Wait-For { (Get-Log) -match 'media source=TestPlayerA state=Playing artwork=True' }) 
     Assert-That 'auto expand is off by default' (-not (Get-Expanded))
     Save-Shot 'collapsed-playing'
+    Assert-That 'playing media leaves the closed island invisible' ([M]::Owner([int]($screen.Width / 2), 30) -ne $app.Id)
     $cpu = Measure-Cpu 10
     Assert-That 'collapsed and playing is light' ($cpu -lt 1000) "(${cpu} ms CPU in 10 s)"
     Open-Island
