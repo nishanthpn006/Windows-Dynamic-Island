@@ -19,16 +19,17 @@ internal sealed class WidgetCard
     {
         FontSize = 11, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap,
     };
+    private readonly FontIcon _icon = new() { FontSize = 14, HorizontalAlignment = HorizontalAlignment.Right, Visibility = Visibility.Collapsed };
+    private readonly TextBlock _footer = new() { FontSize = 10, Opacity = 0.5, Visibility = Visibility.Collapsed };
     private readonly ProgressBar _bar = new() { Maximum = 100, Visibility = Visibility.Collapsed };
     private readonly Polyline _line = new() { StrokeThickness = 1.5, Stroke = new SolidColorBrush(Microsoft.UI.Colors.White), Opacity = 0.6 };
     private readonly Canvas _graph = new() { Height = GraphHeight, Visibility = Visibility.Collapsed };
 
-    public WidgetCard(string title)
+    public WidgetCard()
     {
-        _title.Text = title;
         _graph.Children.Add(_line);
         var stack = new StackPanel { Spacing = 2 };
-        foreach (var part in new FrameworkElement[] { _title, _value, _detail, _bar, _graph })
+        foreach (var part in new FrameworkElement[] { _icon, _title, _value, _detail, _bar, _graph, _footer })
             stack.Children.Add(part);
         Root = new Border
         {
@@ -41,7 +42,7 @@ internal sealed class WidgetCard
     public Border Root { get; }
 
     public void Show(string title, string value, string detail = "", double? fraction = null,
-        IReadOnlyCollection<double>? history = null, bool warning = false)
+        IReadOnlyCollection<double>? history = null, bool warning = false, string footer = "", string? glyph = null)
     {
         _title.Text = title;
         _value.Text = value;
@@ -51,6 +52,10 @@ internal sealed class WidgetCard
         _detail.Visibility = detail.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         _bar.Visibility = fraction is null ? Visibility.Collapsed : Visibility.Visible;
         _bar.Value = fraction ?? 0;
+        _footer.Text = footer;
+        _footer.Visibility = footer.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _icon.Glyph = glyph ?? "";
+        _icon.Visibility = glyph is null ? Visibility.Collapsed : Visibility.Visible;
         Draw(history);
         AutomationProperties.SetName(Root, $"{title}: {value}. {detail}".Trim());
     }

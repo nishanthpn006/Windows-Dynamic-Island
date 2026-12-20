@@ -95,7 +95,7 @@ public sealed partial class IslandWindow : Window
         Body.Shelf.Attach(_shelf);
         Body.Shelf.AddRequested += PickFiles;
         Body.QuickControls.Attach(_audio, () => DisplayPlacement.Choose(_displays.Displays, _settings));
-        _widgets = new WidgetsFeature(logger, DispatcherQueue);
+        _widgets = new WidgetsFeature(data.Path, logger, DispatcherQueue);
         Body.Attach(_widgets);
         _media.Changed += () =>
         {
@@ -178,6 +178,7 @@ public sealed partial class IslandWindow : Window
             _notifications.Clear();
         _media.SetEnabled(settings.MediaEnabled);
         _source.SetEnabled(settings.NotificationsEnabled);
+        _widgets.Apply(settings.Widgets);
         _clipboard.Apply(settings);
         _shelf.Apply(settings);
         Body.QuickControls.Show(settings);

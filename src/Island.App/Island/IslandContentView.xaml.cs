@@ -100,8 +100,9 @@ public sealed partial class IslandContentView : UserControl
         bool idle = _content == IslandContent.Idle;
         var battery = _widgets?.Battery;
         Compact.ShowIdle(
-            idle ? ClockText.Time(DateTime.Now, _widgets?.ClockFormat ?? default, seconds: false) : null,
-            idle && BatteryRules.IsLow(battery) ? Format.Percent(battery!.Percent) : null);
+            idle && _settings.Widgets.ClockInPill
+                ? ClockText.Time(DateTime.Now, _settings.Widgets.ClockFormat, seconds: false) : null,
+            idle && _settings.Widgets.BatteryWarning && BatteryRules.IsLow(battery) ? Format.Percent(battery!.Percent) : null);
     }
 
     public void Refresh(IslandSettings settings)
@@ -185,7 +186,7 @@ public sealed partial class IslandContentView : UserControl
     {
         bool playing = _content == IslandContent.Media && _media?.Current?.State == PlaybackState.Playing;
         Compact.SetBouncing(playing && !_expanded && !_hidden && !_reduced && !_settings.ReduceMotion);
-        _widgets?.SetPillClock(_content == IslandContent.Idle && !_expanded && !_hidden);
+        _widgets?.SetPillClock(_content == IslandContent.Idle && !_expanded && !_hidden && _settings.Widgets.ClockInPill);
         Media.SetLive(Media.Visibility == Visibility.Visible && _expanded && !_hidden);
         Clips.SetLive(Clips.Visibility == Visibility.Visible && _expanded && !_hidden);
         Files.SetLive(Files.Visibility == Visibility.Visible && _expanded && !_hidden);

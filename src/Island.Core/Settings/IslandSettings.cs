@@ -37,4 +37,6 @@ public sealed record IslandSettings(
     IReadOnlyList<string>? HiddenShortcuts = null)
 {
     public const int CurrentVersion = 1;
+
+    public Widgets.WidgetSettings Widgets { get; init; } = new();
 }
