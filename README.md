@@ -3,10 +3,11 @@
 An interactive island at the top centre of the screen for Windows 11. It rests
 as a small black pill and expands when you point at it.
 
-> **Status: Phase 3.** The island, media controls, clipboard history, file shelf
-> and quick controls work. Windows
-> notifications need a one-time registration (see [below](#notifications)); there is
-> no installer or release.
+> **Status: Phase 5 (polish and release preparation).** Phases 1 to 4 are
+> merged: the island, media and lyrics, notifications, clipboard history, file
+> shelf, quick controls and widgets work. Windows notifications need a one-time
+> registration (see [below](#notifications)); there is no installer or release
+> yet. See the [roadmap](docs/ROADMAP.md#phase-5-polish-and-release).
 
 ## What works today
 
@@ -62,7 +63,7 @@ recognised. See [Architecture](docs/ARCHITECTURE.md#clipboard).
 
 Measured on one machine (1920x1080, 125% scaling, 144 Hz): about 440 ms per
 transition, typically 137-147 fps, no measurable idle CPU, and 52-59 MB private
-working set (67 MB with the Widgets section open, measured before the icon dock redesign). Details and limits are in the
+working set (67 MB with the Widgets section open; measured on 2026-12-19 and 2026-12-20, before the icon dock redesign and the floating notification window, so they need re-measuring). Details and limits are in the
 [roadmap](docs/ROADMAP.md).
 
 **Not yet verified:** multiple monitors, real scaling or resolution changes,
@@ -129,12 +130,14 @@ setting is off, or when `ReduceMotion` is `true` in Settings.
 | `scripts/verify-island.ps1` | Checks the built app on the desktop |
 | `scripts/verify-media.ps1` | Checks media and notification behaviour with `scripts/media-test-player` |
 | `scripts/verify-phase3.ps1` | Checks clipboard, shelf, controls and tabs |
+| `scripts/verify-phase4.ps1` | Checks widgets and system monitoring |
+| `scripts/verify-settings.ps1` | Checks the settings window and persistence |
 | `tests/Island.Core.Tests` | Unit tests: `dotnet test --solution Island.slnx` |
 | `docs/ARCHITECTURE.md` | Design and window technique |
 | `docs/ROADMAP.md` | Progress and measurements |
 
-`main` holds the stable baseline. Phase 3 work happens on
-`feature/phase-3-clipboard-shelf-controls`.
+`main` holds the stable baseline. Work happens on short-lived feature branches
+that are merged through pull requests.
 
 ## Licence
 
