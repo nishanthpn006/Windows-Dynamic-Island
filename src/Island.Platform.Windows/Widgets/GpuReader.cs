@@ -41,7 +41,8 @@ public sealed class GpuReader : IDisposable
             }
             // Load is a rate: straight after opening there is no time to measure it over.
             return [.. _adapters.Select(a => new GpuReading(a.Luid, a.Name, opened ? null : Metrics.Gpu(a.Luid, engines),
-                memory.TryGetValue(a.Luid, out ulong used) ? used : null, a.Total == 0 ? null : a.Total))];
+                memory.TryGetValue(a.Luid, out ulong used) ? used : null, a.Total == 0 ? null : a.Total,
+                Temperature(a.Luid)))];
         }
     }
 
@@ -109,6 +110,59 @@ public sealed class GpuReader : IDisposable
     }
 
     public static IReadOnlyList<string> AdapterNames() => [.. Adapters().Select(a => a.Item2)];
+
+    // WDDM 2.4+, d3dkmthk.h. Use the same DXGI LUID as the load counters, never a vendor index.
+    private static double? Temperature(long luid)
+    {
+        var adapter = new OpenAdapter { Luid = luid };
+        if (D3DKMTOpenAdapterFromLuid(ref adapter) != 0)
+            return null;
+        try
+        {
+            const uint adapterPerfData = 62; // KMTQAITYPE_ADAPTERPERFDATA
+            var data = new AdapterPerfData[1]; // zero-initialised, physical index 0
+            var pin = GCHandle.Alloc(data, GCHandleType.Pinned);
+            try
+            {
+                var query = new QueryAdapterInfo
+                {
+                    Handle = adapter.Handle, Type = adapterPerfData,
+                    Data = pin.AddrOfPinnedObject(), Size = (uint)Marshal.SizeOf<AdapterPerfData>(),
+                };
+                return D3DKMTQueryAdapterInfo(in query) == 0 ? Metrics.GpuCelsius(data[0].Temperature) : null;
+            }
+            finally { pin.Free(); }
+        }
+        finally { _ = D3DKMTCloseAdapter(in adapter.Handle); }
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct OpenAdapter
+    {
+        public long Luid;
+        public uint Handle;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct QueryAdapterInfo
+    {
+        public uint Handle, Type;
+        public nint Data;
+        public uint Size;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AdapterPerfData
+    {
+        public uint PhysicalAdapterIndex;
+        public ulong MemoryFrequency, MaxMemoryFrequency, MaxMemoryFrequencyOC, MemoryBandwidth, PcieBandwidth;
+        public uint FanRpm, Power, Temperature;
+        public byte PowerStateOverride;
+    }
+
+    [DllImport("gdi32.dll")] private static extern int D3DKMTOpenAdapterFromLuid(ref OpenAdapter adapter);
+    [DllImport("gdi32.dll")] private static extern int D3DKMTQueryAdapterInfo(in QueryAdapterInfo query);
+    [DllImport("gdi32.dll")] private static extern int D3DKMTCloseAdapter(in uint handle);
 
     private static List<(long, string, ulong)> Adapters()
     {

@@ -16,11 +16,15 @@ public sealed record MemoryReading(ulong Total, ulong Available)
 public sealed record GpuEngineSample(long Luid, string Engine, double Percent);
 
 /// <summary>Null means Windows would not say.</summary>
-public sealed record GpuReading(long Luid, string Name, double? Percent, ulong? DedicatedUsed, ulong? DedicatedTotal);
+public sealed record GpuReading(long Luid, string Name, double? Percent, ulong? DedicatedUsed, ulong? DedicatedTotal,
+    double? Celsius = null);
 
 /// <summary>Arithmetic on readings. A value that cannot be worked out is null, never a guess.</summary>
 public static partial class Metrics
 {
+    // WDDM reports tenths of a degree. Ignore missing sensors and implausible driver values.
+    public static double? GpuCelsius(uint tenths) => tenths is > 0 and <= 1500 ? tenths / 10.0 : null;
+
     public static double? Cpu(CpuTimes? previous, CpuTimes current)
     {
         if (previous is null || current.Idle < previous.Idle

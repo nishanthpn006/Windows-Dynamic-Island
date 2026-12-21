@@ -3,14 +3,14 @@ using Island.Core.Weather;
 using Island.Core.Widgets;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using BatteryRules = Island.Core.Widgets.Battery;
 
 namespace Island.App.Island;
 
 /// <summary>The widget cards. Compact ones sit two to a row, expanded ones take a row each.</summary>
 public sealed partial class WidgetsView : UserControl
 {
-    private readonly Dictionary<WidgetKind, WidgetCard> _cards = [];
+    private readonly WidgetCard _weather = new();
+    private readonly BatteryCard _battery = new();
     private readonly CalendarCard _calendar = new();
     private readonly SystemCard _system = new();
     private WidgetsFeature? _feature;
@@ -63,8 +63,7 @@ public sealed partial class WidgetsView : UserControl
                     shown.Add((_system.Root, false));
                 }
                 FillLines(item, feature, lines);
-                // "Large" on the GPU only adds its detail line; on the others it also widens the tile.
-                wide |= item.Expanded && item.Kind != WidgetKind.Gpu;
+                wide |= item.Expanded;
             }
             else if (item.Kind is WidgetKind.Date or WidgetKind.Clock)
             {
@@ -73,11 +72,16 @@ public sealed partial class WidgetsView : UserControl
                 timeShown = true;
                 _calendar.Show(now,
                     clock is null ? null : ClockText.Time(now, feature.Settings.ClockFormat, feature.Settings.Seconds),
-                    date is not null, date is { Expanded: true });
+                    date is not null);
                 shown.Add((_calendar.Root, date is { Expanded: true } || clock is { Expanded: true }));
             }
+            else if (item.Kind == WidgetKind.Battery)
+            {
+                _battery.Show(feature.Battery);
+                shown.Add((_battery.Root, item.Expanded));
+            }
             else
-                shown.Add((Fill(item, feature, now).Root, item.Expanded));
+                shown.Add((FillWeather(feature).Root, item.Expanded));
         }
         if (systemAt >= 0)
         {
@@ -96,8 +100,8 @@ public sealed partial class WidgetsView : UserControl
             case WidgetKind.Cpu:
                 lines.Add("cpu");
                 _system.Show("cpu", "CPU", "CPU",
-                    feature.Cpu is null && feature.CpuHistory.Values.Count == 0 ? "Measuring…" : Format.Percent(feature.Cpu),
-                    history: settings.Graphs ? feature.CpuHistory.Values : null);
+                    feature.WarmingUp ? "Measuring…" : Format.Percent(feature.Cpu),
+                    history: settings.Graphs ? feature.CpuHistory : null);
                 break;
             case WidgetKind.Memory:
                 var memory = feature.Memory;
@@ -105,7 +109,7 @@ public sealed partial class WidgetsView : UserControl
                 _system.Show("ram", "RAM", "Memory", Format.Percent(memory?.Percent),
                     memory is null || !item.Expanded ? ""
                         : $"{Format.Gigabytes(memory.Used)} used · {Format.Gigabytes(memory.Available)} free · {Format.Gigabytes(memory.Total)} total",
-                    settings.Graphs ? feature.MemoryHistory.Values : null, SystemCard.Ram);
+                    settings.Graphs ? feature.MemoryHistory : null, SystemCard.Ram);
                 break;
             case WidgetKind.Gpu:
                 FillGpus(item, feature, lines);
@@ -115,7 +119,8 @@ public sealed partial class WidgetsView : UserControl
                 var speed = feature.Speed;
                 lines.Add("net");
                 _system.Show("net", "NET", "Network",
-                    connection is null ? "Not connected"
+                    !feature.HasSample ? "Measuring…"
+                        : connection is null ? "Not connected"
                         : speed is null ? "Measuring…"
                         : $"↓ {Format.Speed(speed.Down, settings.SpeedUnit)}  ↑ {Format.Speed(speed.Up, settings.SpeedUnit)}",
                     connection is null || !item.Expanded ? ""
@@ -124,26 +129,9 @@ public sealed partial class WidgetsView : UserControl
         }
     }
 
-    private WidgetCard Fill(WidgetItem item, WidgetsFeature feature, DateTime now)
-    {
-        switch (item.Kind)
-        {
-            case WidgetKind.Battery:
-                var battery = feature.Battery;
-                var power = Card(item.Kind);
-                power.Show("Battery",
-                    battery is null ? Format.Unavailable : battery.Present ? Format.Percent(battery.Percent) : "None",
-                    battery is null ? "" : BatteryRules.Describe(battery), battery?.Percent,
-                    warning: BatteryRules.IsLow(battery));
-                return power;
-            default:
-                return FillWeather(feature);
-        }
-    }
-
     private WidgetCard FillWeather(WidgetsFeature feature)
     {
-        var card = Card(WidgetKind.Weather);
+        var card = _weather;
         const string source = "Weather data by Open-Meteo.com";
         if (feature.Settings.Place is not { } place)
         {
@@ -156,8 +144,9 @@ public sealed partial class WidgetsView : UserControl
             return card;
         }
         var (text, glyph) = WeatherCodes.Describe(report.Code);
+        var fetched = report.FetchedAt.ToLocalTime();
         string age = (feature.IsStale(report) ? "Out of date, from " : "Updated ")
-            + report.FetchedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+            + fetched.ToString(fetched.Date == DateTime.Today ? "t" : "g", CultureInfo.CurrentCulture);
         card.Show($"Weather · {place.Name}",
             WeatherCodes.Temperature(report.Celsius, RegionInfo.CurrentRegion.IsMetric), $"{text} · {age}",
             footer: source, glyph: glyph);
@@ -173,7 +162,7 @@ public sealed partial class WidgetsView : UserControl
         if (gpus.Count == 0)
         {
             lines.Add("gpu");
-            _system.Show("gpu", "GPU", "GPU", feature.CpuHistory.Values.Count == 0 ? "Measuring…" : Format.Unavailable,
+            _system.Show("gpu", "GPU", "GPU", !feature.HasSample ? "Measuring…" : Format.Unavailable,
                 color: SystemCard.Graphics);
             return;
         }
@@ -185,17 +174,13 @@ public sealed partial class WidgetsView : UserControl
                 : "Dedicated memory unavailable";
             string key = "gpu" + gpu.Luid;
             lines.Add(key);
-            _system.Show(key, gpus.Count == 1 ? "GPU" : $"GPU{number++}", gpu.Name, Format.Percent(gpu.Percent),
+            string temperature = gpu.Celsius is { } c ? $"{c:0}°C" : Format.Unavailable;
+            _system.Show(key, gpus.Count == 1 ? "GPU" : $"GPU{number++}", $"{gpu.Name} · Temperature: {temperature}",
+                feature.WarmingUp ? "Measuring…" : Format.Percent(gpu.Percent),
                 item.Expanded ? $"{gpu.Name} · {used}" : "",
-                feature.Settings.Graphs ? feature.GpuHistory(gpu.Luid) : null, SystemCard.Graphics);
+                feature.Settings.Graphs ? feature.GpuHistory(gpu.Luid) : null, SystemCard.Graphics,
+                gpu.Celsius is null ? "" : temperature);
         }
-    }
-
-    private WidgetCard Card(WidgetKind kind)
-    {
-        if (!_cards.TryGetValue(kind, out var card))
-            _cards[kind] = card = new WidgetCard();
-        return card;
     }
 
     /// <summary>Rebuilds the rows only when which tiles are shown, or their sizes, change.</summary>
@@ -213,16 +198,19 @@ public sealed partial class WidgetsView : UserControl
         Grid? half = null;
         foreach (var (tile, expanded) in shown)
         {
-            Grid.SetColumnSpan(tile, expanded ? 2 : 1);
             if (!expanded && half is not null)
             {
+                Grid.SetColumnSpan((FrameworkElement)half.Children[0], 1);
+                Grid.SetColumnSpan(tile, 1);
                 Grid.SetColumn(tile, 1);
                 half.Children.Add(tile);
                 half = null;
                 continue;
             }
 
-            var row = new Grid { ColumnSpacing = 8 };
+            // Use the full row until there is another compact card to share it.
+            Grid.SetColumnSpan(tile, 2);
+            var row = new Grid { ColumnSpacing = 6 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             Grid.SetColumn(tile, 0);

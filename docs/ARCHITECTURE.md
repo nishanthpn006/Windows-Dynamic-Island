@@ -190,17 +190,23 @@ Controls that cannot be switched open the matching page of Settings.
 Arithmetic and formatting are in Core (`Widgets/`, `Weather/`); Windows readings
 are in `Island.Platform.Windows/Widgets`. `WidgetsFeature` measures only the
 widgets that are shown, on a background thread, and only while the Widgets tab
-can be seen (every 2 s by default). Closed, only the clock's once-a-minute timer
-and Windows battery events remain.
+can be seen (every 2 s by default). Closing the tab stops its clock and sampling;
+Windows battery events remain subscribed.
 
 | Reading | Source |
 |---|---|
 | CPU | `GetSystemTimes` (busy time; Task Manager's "utility" can differ) |
 | Memory | `GlobalMemoryStatusEx` |
-| GPU | DXGI for adapters; `GPU Engine` and `GPU Adapter Memory` counters through `pdh.dll`, busiest engine type per adapter |
-| Battery | `GetSystemPowerStatus`, refreshed by `PowerManager` events |
+| GPU | DXGI for adapters; `GPU Engine` and `GPU Adapter Memory` counters through `pdh.dll`, busiest engine type per adapter. Optional temperature from WDDM `D3DKMT_ADAPTER_PERFDATA` on the same adapter LUID. |
+| Battery | `GetSystemPowerStatus`, including `BatteryLifeTime` when discharging, refreshed by `PowerManager` events |
 | Network | byte counters of the interface Windows routes through; no packets are read |
 | Weather | Open-Meteo, at most once per interval while shown; cached in `weather.json`, marked out of date after two intervals |
+
+The date and clock share one card; CPU, memory, GPUs and network share another.
+Each group appears at its first enabled member. The week follows Windows regional
+settings. Charts use up to 60 consecutive measurements on a 0–100% scale and
+start with the second valid value. Missing battery estimates are omitted; an
+unavailable GPU temperature is identified in the row's tooltip.
 
 A value that cannot be read is shown as unavailable. Widget settings are the
 `Widgets` object in `settings.json`; an unknown widget name is ignored. City and

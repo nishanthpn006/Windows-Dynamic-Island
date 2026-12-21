@@ -62,8 +62,9 @@ internal sealed class WidgetsFeature : IDisposable
     public SampleHistory CpuHistory { get; } = new();
     public SampleHistory MemoryHistory { get; } = new();
 
-    public IReadOnlyCollection<double> GpuHistory(long luid) =>
-        _gpuHistory.TryGetValue(luid, out var history) ? history.Values : [];
+    public SampleHistory? GpuHistory(long luid) => _gpuHistory.GetValueOrDefault(luid);
+    public bool HasSample { get; private set; }
+    public bool WarmingUp { get; private set; }
 
     public WeatherReport? Weather => Settings.Place is { } place ? _weather.Report(place) : null;
 
@@ -96,6 +97,7 @@ internal sealed class WidgetsFeature : IDisposable
         if (live)
         {
             // Load and speed need two readings, so the second comes quickly.
+            WarmingUp = true;
             _timer.Interval = FirstDelay;
             _timer.Start();
             Sample();
@@ -103,6 +105,7 @@ internal sealed class WidgetsFeature : IDisposable
         }
 
         _timer.Stop();
+        HasSample = WarmingUp = false;
         _fetch?.Cancel();
         (_previousCpu, Cpu, Memory, Gpus) = (null, null, null, []);
         (_previousNetwork, Connection, Speed) = (null, null, null);
@@ -155,21 +158,31 @@ internal sealed class WidgetsFeature : IDisposable
 
             long now = Environment.TickCount64;
             if (now - _previousAt > 30_000)
+            {
                 _previousCpu = null; // the PC slept; an average over that means nothing
+                CpuHistory.Clear();
+                MemoryHistory.Clear();
+                _gpuHistory.Clear();
+            }
             (Cpu, _previousCpu, _previousAt) = (cpu is null ? null : Metrics.Cpu(_previousCpu, cpu), cpu, now);
             (Memory, Gpus) = (memory, gpus);
             (Speed, _previousNetwork, Connection) = (Network.Speed(_previousNetwork, connection), connection, connection);
             CpuHistory.Add(Cpu);
             MemoryHistory.Add(memory?.Percent);
+            if (!wantGpu)
+                _gpuHistory.Clear();
             foreach (var gpu in gpus)
             {
                 if (!_gpuHistory.TryGetValue(gpu.Luid, out var history))
                     _gpuHistory[gpu.Luid] = history = new();
                 history.Add(gpu.Percent);
             }
-            var interval = TimeSpan.FromSeconds(Settings.RefreshSeconds);
-            if (CpuHistory.Values.Count > 0 || Speed is not null || !wantCpu)
-                _timer.Interval = interval;
+            if (HasSample || !(wantCpu || wantGpu || wantNetwork))
+            {
+                WarmingUp = false;
+                _timer.Interval = TimeSpan.FromSeconds(Settings.RefreshSeconds);
+            }
+            HasSample = true;
             Updated?.Invoke();
         }
         catch (Exception e)
