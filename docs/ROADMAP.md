@@ -150,3 +150,20 @@ Island.slnx -c Release` and `scripts/verify-phase4.ps1`. For the compact layout,
 enable Weather, leave the cards small and wait for two valid readings. Check
 the highlighted day against Windows and compare each graph with its value.
 Charging and low-level transitions still need a physical battery check.
+
+## Phase 5: polish and release
+Status as of 2026-12-21. Nothing here is a measured result unless it says so.
+
+| Milestone | Status | Open items |
+|---|---|---|
+| M1 Performance baseline | Partly done | The 2026-12-19 and 2026-12-20 figures predate the icon dock, floating notification window, new lyrics view and widgets redesign. No startup time, no repeats, no long run. |
+| M2 Visual redesign | Mostly done | Quick Controls slider look (corner radius 16) not yet confirmed on screen. |
+| M3 Media and notifications | Mostly done | Spotify and reduced motion untested. |
+| M4 Widgets, Quick Controls, Clipboard, File Shelf | Mostly done | Widgets manually verified. Clipboard and File Shelf have had no Phase 5 redesign pass; decide whether they need one. |
+| M5 Settings | Done | Manually verified. |
+| M6 Optimisation | Partly done | No leak or soak test. Subscriptions, timers and disposal not audited with a heap diff. |
+| M7 Testing | Partly done | Only 1920x1080 at 125% on one monitor has been exercised. Multiple monitors, other scales, fullscreen, sleep and resume, Explorer restart and Spotify are untested. |
+| M8 Packaging and release | Not started | No installer, version, release notes, assets or CI. Notifications need a signed identity package. Open-Meteo's free service is non-commercial. No distribution licence chosen. |
+
+Order: slider confirmation and docs, then M1, M6, M7, M8. Unit tests: 395
+passing at the last run.
