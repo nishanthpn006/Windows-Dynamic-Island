@@ -16,11 +16,15 @@ public sealed class BatteryReader : IDisposable
     {
         if (!GetSystemPowerStatus(out var status))
             return null;
-        bool present = (status.BatteryFlag & 0x80) == 0 && status.BatteryFlag != 0xFF;
+        if (status.BatteryFlag == 0xFF)
+            return null;
+        bool present = (status.BatteryFlag & 0x80) == 0;
         return new(present,
             present && status.BatteryLifePercent <= 100 ? status.BatteryLifePercent : null,
             present && (status.BatteryFlag & 0x08) != 0,
-            status.AcLineStatus == 1);
+            status.AcLineStatus == 1,
+            status.BatteryLifeTime == uint.MaxValue ? null : status.BatteryLifeTime,
+            PowerSourceKnown: status.AcLineStatus is 0 or 1);
     }
 
     public void Start()
@@ -29,6 +33,7 @@ public sealed class BatteryReader : IDisposable
             return;
         _listening = true;
         PowerManager.RemainingChargePercentChanged += OnPower;
+        PowerManager.RemainingDischargeTimeChanged += OnPower;
         PowerManager.BatteryStatusChanged += OnPower;
         PowerManager.PowerSupplyStatusChanged += OnPower;
     }
@@ -39,6 +44,7 @@ public sealed class BatteryReader : IDisposable
             return;
         _listening = false;
         PowerManager.RemainingChargePercentChanged -= OnPower;
+        PowerManager.RemainingDischargeTimeChanged -= OnPower;
         PowerManager.BatteryStatusChanged -= OnPower;
         PowerManager.PowerSupplyStatusChanged -= OnPower;
     }

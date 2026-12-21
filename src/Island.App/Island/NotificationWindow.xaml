@@ -1,0 +1,24 @@
+<Window
+    x:Class="Island.App.Island.NotificationWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Island.App.Island">
+    <!--
+        The floating notification: its own small window, so it never touches the island. Behind the pill
+        sit up to two thinner layers, one for each notification still waiting.
+    -->
+    <Grid RequestedTheme="Dark">
+        <Grid x:Name="Stage" Opacity="0">
+            <Border x:Name="LayerTwo" Margin="30,12,30,0" Height="64" VerticalAlignment="Top" CornerRadius="32"
+                    BorderThickness="1" BorderBrush="{StaticResource IslandStrokeBrush}" Opacity="0"
+                    IsHitTestVisible="False" />
+            <Border x:Name="LayerOne" Margin="15,6,15,0" Height="64" VerticalAlignment="Top" CornerRadius="32"
+                    BorderThickness="1" BorderBrush="{StaticResource IslandStrokeBrush}" Opacity="0"
+                    IsHitTestVisible="False" />
+            <Border x:Name="Pill" Height="64" VerticalAlignment="Top" CornerRadius="32" BorderThickness="1"
+                    BorderBrush="{StaticResource IslandStrokeBrush}">
+                <local:NotificationView x:Name="Card" Margin="-1" />
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

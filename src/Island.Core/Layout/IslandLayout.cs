@@ -14,7 +14,7 @@ public static class IslandLayout
     public const double TopGap = 8;
 
     /// <summary>A notification on its own is a small pill; lyrics are a wider, shorter island.</summary>
-    public const double AlertWidth = 400, AlertHeight = 64, LyricsWidth = 540, LyricsHeight = 156;
+    public const double LyricsWidth = 540, LyricsHeight = 156;
 
     /// <summary>Margin kept around the pill for antialiasing and spring overshoot.</summary>
     public const double Slack = 8;

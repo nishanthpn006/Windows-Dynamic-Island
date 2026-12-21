@@ -6,8 +6,6 @@ public enum IslandTheme { Black, Graphite, Glass }
 
 public enum MediaDisplay { PlayingAndPaused, PlayingOnly }
 
-public enum NotificationDisplay { ExpandIsland, StayCompact }
-
 public enum LyricsTextSize { Small, Medium, Large }
 
 /// <summary>Everything the user can configure. Offsets are in DIPs.</summary>
@@ -26,7 +24,6 @@ public sealed record IslandSettings(
     bool NotificationsEnabled = true,
     int NotificationSeconds = 5,
     bool NotificationPreviews = true,
-    NotificationDisplay NotificationDisplay = NotificationDisplay.ExpandIsland,
     bool ClipboardEnabled = false,
     bool ClipboardText = true,
     bool ClipboardImages = true,

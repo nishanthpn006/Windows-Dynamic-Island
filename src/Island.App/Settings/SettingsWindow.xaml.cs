@@ -120,8 +120,6 @@ public sealed partial class SettingsWindow : Window
         NotificationsEnabled.IsOn = settings.NotificationsEnabled;
         NotificationPreviews.IsOn = settings.NotificationPreviews;
         NotificationSeconds.Value = settings.NotificationSeconds;
-        NotificationShows.ItemsSource = new[] { "Open the island", "Stay compact" };
-        NotificationShows.SelectedIndex = (int)settings.NotificationDisplay;
         CommunicationEnabled.IsOn = settings.CommunicationEnabled;
         MessagingNote.Text = "Communication lists notifications from apps whose name contains: "
             + string.Join(", ", MessagingApps.Names) + ". To leave one app out, add it under Notifications.";
@@ -316,7 +314,6 @@ public sealed partial class SettingsWindow : Window
             NotificationsEnabled = NotificationsEnabled.IsOn,
             NotificationSeconds = Number(NotificationSeconds, 5),
             NotificationPreviews = NotificationPreviews.IsOn,
-            NotificationDisplay = (NotificationDisplay)NotificationShows.SelectedIndex,
             CommunicationEnabled = CommunicationEnabled.IsOn,
             ShowVolume = ShowVolume.IsOn,
             ShowBrightness = ShowBrightness.IsOn,

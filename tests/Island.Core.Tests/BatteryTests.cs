@@ -26,4 +26,21 @@ public class BatteryTests
     [InlineData(null, false, false)]
     public void Low_means_twenty_percent_or_less_on_battery(int? percent, bool external, bool low) =>
         Assert.Equal(low, Battery.IsLow(new(true, percent, false, external)));
+
+    [Theory]
+    [InlineData(3660, "1h 1m left")]
+    [InlineData(120, "2m left")]
+    [InlineData(45, "<1m left")]
+    public void A_discharge_estimate_comes_from_the_reported_seconds(int seconds, string estimate) =>
+        Assert.Equal(estimate, Battery.Remaining(new(true, 55, false, false, (uint)seconds)));
+
+    [Fact]
+    public void No_estimate_when_unknown_or_not_discharging()
+    {
+        Assert.Null(Battery.Remaining(new(true, 50, false, false, uint.MaxValue)));
+        Assert.Null(Battery.Remaining(new(true, 50, true, true, 3600)));
+        Assert.Null(Battery.Remaining(new(true, 50, false, true, 3600)));
+        Assert.Null(Battery.Remaining(new(false, null, false, false, 3600)));
+        Assert.Equal("Unavailable", Battery.Describe(new(true, 50, false, false, PowerSourceKnown: false)));
+    }
 }

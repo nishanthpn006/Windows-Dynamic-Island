@@ -96,4 +96,33 @@ public class MetricsTests
         history.Clear();
         Assert.Empty(history.Values);
     }
+
+    [Fact]
+    public void A_sparkline_fills_its_width_even_before_the_history_is_full()
+    {
+        var history = new SampleHistory();
+        history.Add(0);
+        Assert.Empty(history.Plot(90, 12));
+        history.Add(75);
+        Assert.Equal([(0d, 12d), (90d, 3d)], history.Plot(90, 12));
+        history.Add(100);
+        Assert.Equal([(0d, 12d), (60d, 3d), (120d, 0d)], history.Plot(120, 12));
+    }
+
+    [Fact]
+    public void A_gap_breaks_the_trace_instead_of_joining_unrelated_samples()
+    {
+        var history = new SampleHistory();
+        history.Add(10);
+        history.Add(null);
+        history.Add(90);
+        Assert.Empty(history.Plot(80, 10));
+    }
+
+    [Theory]
+    [InlineData(0u, null)]
+    [InlineData(uint.MaxValue, null)]
+    [InlineData(435u, 43.5)]
+    public void Driver_temperature_is_in_tenths_of_a_degree_or_unavailable(uint raw, double? expected) =>
+        Assert.Equal(expected, Metrics.GpuCelsius(raw));
 }

@@ -57,6 +57,11 @@ public sealed class IslandController(IDelayScheduler scheduler)
         // Hover opens at once: a timer, even a short one, would only be felt as lag.
         if (transition.Delay == DelayRequest.StartOpen)
             Send(IslandInput.OpenDelayElapsed);
+
+        // The pointer left while something held the island open, and that has now ended: nothing else
+        // would ever notice, so the island would stay open with no timer pending.
+        if (input == IslandInput.Release && !_pointerInside && State == IslandState.Expanded)
+            Send(IslandInput.PointerExited);
     }
 
     /// <summary>

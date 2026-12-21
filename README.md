@@ -14,8 +14,8 @@ as a small black pill and expands when you point at it.
 - Clicks outside the pill reach the windows behind it
 - Hover to expand, move away to collapse, with spring animation
 - Invisible while idle: nothing is drawn and clicks pass through. Moving the
-  pointer to the top centre of the screen opens it at once. The only things shown
-  while closed are a recording in progress and notifications set to stay compact
+  pointer to the top centre of the screen opens it at once. The only thing shown
+  while closed is a recording in progress
 - The pause before closing, the size of the area to point at, and hover itself
   can be changed in Settings
 - Does not take focus on launch or on hover
@@ -32,7 +32,10 @@ as a small black pill and expands when you point at it.
   (opening the view sends the title, artist, album and length to lrclib.net)
 - Now Playing for apps that use Windows media controls: artwork, title, artist,
   progress, play, pause, previous, next and seek
-- A compact notification pill with queueing and dismissal
+- Notifications float as a compact pill at the top centre (below the island when it is open), in a window of
+  their own: they never open, resize or fill the island, and an idle island stays
+  invisible. They queue, dismiss on a timer or with the close button, and pause
+  while the pointer is on them
 - Black, Graphite and Glass themes
 - Clipboard history with search and pinning, encrypted on this PC, off until you
   turn it on

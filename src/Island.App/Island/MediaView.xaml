@@ -50,7 +50,7 @@
             </StackPanel>
         </Grid>
 
-        <Slider x:Name="Seek" Grid.Row="1" VerticalAlignment="Center" Minimum="0" StepFrequency="1" SmallChange="5"
+        <Slider x:Name="Seek" Style="{StaticResource MusicSlider}" Grid.Row="1" VerticalAlignment="Center" Minimum="0" StepFrequency="1" SmallChange="5"
                 LargeChange="15" Height="28" IsThumbToolTipEnabled="False" AutomationProperties.Name="Playback position"
                 ValueChanged="OnSeekChanged" />
 
@@ -67,7 +67,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <FontIcon Glyph="&#xE767;" FontSize="13" Opacity="0.7" />
-                <Slider x:Name="Volume" Grid.Column="1" Maximum="100" Height="28" IsThumbToolTipEnabled="False"
+                <Slider x:Name="Volume" Style="{StaticResource MusicSlider}" Grid.Column="1" Maximum="100" Height="28" IsThumbToolTipEnabled="False"
                         AutomationProperties.Name="Volume" ValueChanged="OnVolumeChanged" />
             </Grid>
             <TextBlock x:Name="DurationText" Grid.Column="2" FontSize="11" Opacity="0.7" VerticalAlignment="Center"

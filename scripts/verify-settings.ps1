@@ -192,7 +192,7 @@ try {
     Notify 2 'WhatsApp'
     Check 'messaging apps are silent when communication is off' (-not (Is-Open))
     Notify 3 'Calendar'
-    Check 'others still arrive' (Is-Open)
+    Check 'others still arrive' ([bool](Get-Ui 'Dismiss'))
     Wait 7000
 
     '--- quick controls'

@@ -19,7 +19,7 @@
 
     <!-- One icon of the dock: no label, a dot under the section that is showing. -->
     <Style x:Key="DockButton" TargetType="ToggleButton">
-        <Setter Property="Width" Value="32" />
+        <Setter Property="Width" Value="26" />
         <Setter Property="Height" Value="28" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="MinWidth" Value="0" />
@@ -32,8 +32,8 @@
                                           HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                           Foreground="White" Margin="0,0,0,4">
                         </ContentPresenter>
-                        <Rectangle x:Name="Dot" Width="4" Height="4" RadiusX="1" RadiusY="1" Fill="White" Opacity="0"
-                                   VerticalAlignment="Bottom" Margin="0,0,0,1">
+                        <Rectangle x:Name="Dot" Width="3" Height="3" RadiusX="1" RadiusY="1" Fill="#E6FFFFFF" Opacity="0"
+                                   VerticalAlignment="Bottom" Margin="0,0,0,2">
                         </Rectangle>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
@@ -123,6 +123,60 @@
     </Style>
 
     <!-- A tall bar that fills from the bottom, for volume and brightness. -->
+    <!--
+        The Music sliders. The stock thumb draws a squarish halo wider than its box, which the slider's own
+        bounds cut off at 100%. Here the thumb is a plain circle that stays inside the slider, and the
+        track has round ends, so nothing can be clipped.
+    -->
+    <Style x:Key="MusicSlider" TargetType="Slider">
+        <Setter Property="IsThumbToolTipEnabled" Value="False" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid x:Name="SliderContainer" Background="Transparent">
+                        <Grid x:Name="HorizontalTemplate">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Rectangle x:Name="HorizontalTrackRect" Grid.ColumnSpan="3" Height="4" RadiusX="2" RadiusY="2"
+                                       Fill="#33FFFFFF" VerticalAlignment="Center" />
+                            <Rectangle x:Name="HorizontalDecreaseRect" Height="4" RadiusX="2" RadiusY="2"
+                                       Fill="#F0FFFFFF" VerticalAlignment="Center" />
+                            <Thumb x:Name="HorizontalThumb" Grid.Column="1" Width="16" Height="16"
+                                   AutomationProperties.AccessibilityView="Raw">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Ellipse Fill="#FFFFFFFF" Stroke="#40000000" StrokeThickness="0.5" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Grid>
+                        <Grid x:Name="VerticalTemplate" Visibility="Collapsed">
+                            <Rectangle x:Name="VerticalTrackRect" />
+                            <Rectangle x:Name="VerticalDecreaseRect" />
+                            <Thumb x:Name="VerticalThumb" />
+                        </Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Pressed" />
+                                <VisualState x:Name="PointerOver" />
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="SliderContainer.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="LevelBar" TargetType="Slider">
         <Setter Property="Orientation" Value="Vertical" />
         <Setter Property="IsThumbToolTipEnabled" Value="False" />
@@ -131,7 +185,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
-                    <Grid x:Name="SliderContainer" Background="Transparent" CornerRadius="18">
+                    <Grid x:Name="SliderContainer" Background="Transparent" CornerRadius="8">
                         <Grid x:Name="VerticalTemplate">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*" />
@@ -139,10 +193,10 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <Rectangle x:Name="VerticalTrackRect" Grid.RowSpan="3" Fill="{StaticResource IslandTileBrush}"
-                                       RadiusX="18" RadiusY="18" />
+                                       RadiusX="8" RadiusY="8" />
                             <Thumb x:Name="VerticalThumb" Grid.Row="1" Height="0" Width="60" Opacity="0" />
                             <Rectangle x:Name="VerticalDecreaseRect" Grid.Row="2" Fill="{StaticResource IslandBarBrush}"
-                                       RadiusX="18" RadiusY="18" />
+                                       RadiusX="8" RadiusY="8" />
                         </Grid>
                         <Grid x:Name="HorizontalTemplate" Visibility="Collapsed">
                             <Rectangle x:Name="HorizontalTrackRect" />

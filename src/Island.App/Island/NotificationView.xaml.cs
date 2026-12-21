@@ -1,6 +1,7 @@
 using Island.Core.Notifications;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace Island.App.Island;
 
@@ -16,7 +17,7 @@ public sealed partial class NotificationView : UserControl
 
     public event Action? DismissRequested;
 
-    public Control DefaultFocus => Dismiss;
+    private Storyboard? _countdown;
 
     /// <summary>With previews off, only who it is from.</summary>
     public void Show(NotificationItem item, bool preview)
@@ -26,6 +27,28 @@ public sealed partial class NotificationView : UserControl
         BodyText.Text = preview && item.Body.Length > 0 ? " · " + item.Body.ReplaceLineEndings(" ") : "";
         _icon.Show(item.Icon);
         Fallback.Visibility = item.Icon is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Shortens the line to nothing over the time the notification has left.</summary>
+    public void Countdown(TimeSpan time, bool animated)
+    {
+        StopCountdown();
+        if (!animated)
+            return;
+        var shrink = new DoubleAnimation { From = 1, To = 0, Duration = time };
+        Storyboard.SetTarget(shrink, ProgressScale);
+        Storyboard.SetTargetProperty(shrink, "ScaleX");
+        _countdown = new Storyboard();
+        _countdown.Children.Add(shrink);
+        _countdown.Begin();
+    }
+
+    /// <summary>The line stays full while the pointer is on the notification.</summary>
+    public void StopCountdown()
+    {
+        _countdown?.Stop();
+        _countdown = null;
+        ProgressScale.ScaleX = 1;
     }
 
     private void OnDismiss(object sender, RoutedEventArgs e) => DismissRequested?.Invoke();

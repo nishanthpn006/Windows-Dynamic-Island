@@ -80,11 +80,10 @@ public class MediaTests
     }
 
     [Fact]
-    public void A_notification_covers_media_and_media_returns_after_it()
+    public void The_island_shows_media_or_nothing_never_a_notification()
     {
         var settings = new IslandSettings();
-        Assert.Equal(IslandContent.Notification, Presentation.Choose(new(1, "a", "b", "c"), Track(), settings));
-        Assert.Equal(IslandContent.Media, Presentation.Choose(null, Track(), settings));
-        Assert.Equal(IslandContent.Idle, Presentation.Choose(null, null, settings));
+        Assert.Equal(IslandContent.Media, Presentation.Choose(Track(), settings));
+        Assert.Equal(IslandContent.Idle, Presentation.Choose(null, settings));
     }
 }

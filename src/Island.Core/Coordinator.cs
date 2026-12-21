@@ -1,41 +1,19 @@
 using Island.Core.Media;
-using Island.Core.Notifications;
 using Island.Core.Settings;
 using Island.Core.State;
 
 namespace Island.Core;
 
 /// <summary>
-/// Decides when the island opens by itself: for a new notification, or for a new track if asked to.
-/// Anything the user does wins, because the state machine ignores a peek then.
+/// Decides when the island opens by itself: for a new track, if asked to. Notifications never open it: they
+/// have a floating pill of their own. Anything the user does wins, because the state machine ignores a peek then.
 /// </summary>
-public sealed class Coordinator(
-    IslandController controller, NotificationQueue notifications, IDelayScheduler mediaPeek, Func<bool> pointerInside)
+public sealed class Coordinator(IslandController controller, IDelayScheduler mediaPeek, Func<bool> pointerInside)
 {
     public static readonly TimeSpan MediaPeek = TimeSpan.FromSeconds(3);
 
-    private uint? _announced;
     private string? _track;
-    private bool _forNotification, _forMedia;
-
-    public void NotificationsChanged(IslandSettings settings)
-    {
-        uint? id = notifications.Current?.Id;
-        if (id == _announced)
-            return;
-        _announced = id;
-
-        if (id is not null && settings.NotificationDisplay == NotificationDisplay.ExpandIsland)
-        {
-            _forNotification = true;
-            controller.Send(IslandInput.Peek);
-        }
-        else if (id is null && _forNotification)
-        {
-            _forNotification = false;
-            End();
-        }
-    }
+    private bool _forMedia;
 
     public void MediaChanged(MediaSnapshot? media, IslandSettings settings)
     {
@@ -60,8 +38,8 @@ public sealed class Coordinator(
 
     private void End()
     {
-        if (_forNotification || _forMedia)
-            return; // the other reason to be open still holds
+        if (_forMedia)
+            return; // a new track opened it again meanwhile
         // The pointer may have come to rest there without an event; then it is the user's now.
         controller.Send(pointerInside() ? IslandInput.PointerEntered : IslandInput.EndPeek);
     }

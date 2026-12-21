@@ -135,3 +135,18 @@ but Open-Meteo's free service is for non-commercial use only.
 Not verified: unplugging the charger and a low battery, sleep and resume, a time
 zone change, a VPN, losing the network connection, a PC without a battery or with
 no readable graphics counters, high contrast, and a screen reader by hand.
+
+### Widgets dashboard refinement (2026-12-21)
+
+- [x] Compact shared dock, regional week strip, battery estimate, and live
+  CPU, RAM and per-adapter graphs. Weather retains its opt-in setting.
+- [x] At 1920×1080 and 125%, checked all ten tabs and the Settings button's
+  placement, keyboard navigation, the current date, discharge estimate, and
+  both Radeon and GeForce readings. `scripts/verify-phase4.ps1` passed,
+  including widget order, disabling, weather and sampling on close.
+
+To repeat: quit the running island, build Release, run `dotnet test --solution
+Island.slnx -c Release` and `scripts/verify-phase4.ps1`. For the compact layout,
+enable Weather, leave the cards small and wait for two valid readings. Check
+the highlighted day against Windows and compare each graph with its value.
+Charging and low-level transitions still need a physical battery check.

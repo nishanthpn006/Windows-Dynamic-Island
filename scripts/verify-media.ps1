@@ -43,6 +43,10 @@ function Get-Element($id) {
     $script:root.FindFirst([Windows.Automation.TreeScope]::Descendants, $by)
 }
 function Get-Name($id) { $e = Get-Element $id; if ($e) { $e.Current.Name } else { '' } }
+function Get-Float { [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Island notification')) }
+function Float-Element($id) { $w = Get-Float; if ($w) { $w.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), $id)) } }
+function Float-Name($id) { $e = Float-Element $id; if ($e) { $e.Current.Name } else { '' } }
+function Float-Shown { $w = Get-Float; [bool]($w -and -not $w.Current.IsOffscreen -and $w.Current.BoundingRectangle.Width -gt 0) }
 function Invoke-Element($id) { (Get-Element $id).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Send-Keys([byte[]]$keys) {
     foreach ($k in $keys) { [M]::keybd_event($k, 0, 0, [IntPtr]::Zero) }
@@ -169,26 +173,25 @@ try {
 
     '--- notifications over media'
     Close-Island
+    $opened = Get-Count ' expanded=True'
     Add-Note 'add|1|Mail|Hello there|This is the body of a made-up notification.'
-    Assert-That 'a notification opens the island' (Wait-For { Get-Expanded })
-    Assert-That 'the card shows app and title' (Wait-For { (Get-Name 'AppText') -eq 'Mail' -and (Get-Name 'TitleText') -eq 'Hello there' })
-    Assert-That 'media is not laid out under the card' (-not (Get-Element 'PlayPause'))
-    Save-Shot 'notification'
-    Assert-That 'it dismisses itself and the island closes' (Wait-For { -not (Get-Expanded) } 6000)
+    Assert-That 'a notification floats with app and title' (Wait-For { (Float-Name 'AppText') -eq 'Mail' -and (Float-Name 'TitleText') -eq 'Hello there' })
+    Assert-That 'and does not open the island' ((Get-Count ' expanded=True') -eq $opened)
+    Assert-That 'it dismisses itself' (Wait-For { -not (Float-Shown) } 8000)
     Open-Island
     Assert-That 'media is back' ((Get-Name 'TitleText') -like '*track 7 *')
     Close-Island
 
     foreach ($i in 2..9) { Add-Note "add|$i|App$i|Title $i|Body" }
-    Assert-That 'a burst opens one card' (Wait-For { (Get-Name 'AppText') -eq 'App2' })
-    Invoke-Element 'Dismiss'
-    Assert-That 'dismiss shows the newest waiting ones in order' (Wait-For { (Get-Name 'AppText') -eq 'App5' }) "($(Get-Name 'AppText'))"
-    foreach ($i in 5..9) { if (Get-Element 'Dismiss') { Invoke-Element 'Dismiss'; Start-Sleep -Milliseconds 250 } }
-    Assert-That 'after the last one the island closes' (Wait-For { -not (Get-Expanded) })
+    Assert-That 'a burst shows one pill' (Wait-For { (Float-Name 'AppText') -eq 'App2' })
+    (Float-Element 'Dismiss').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert-That 'dismiss shows the newest waiting ones in order' (Wait-For { (Float-Name 'AppText') -eq 'App5' }) "($(Float-Name 'AppText'))"
+    foreach ($i in 5..9) { if (Float-Element 'Dismiss') { (Float-Element 'Dismiss').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 250 } }
+    Assert-That 'after the last one the pill goes' (Wait-For { -not (Float-Shown) })
     Add-Note 'add|20||'
-    Assert-That 'missing details have fallbacks' (Wait-For { (Get-Name 'AppText') -eq 'Notification' -and (Get-Name 'TitleText') -eq 'Notification' })
+    Assert-That 'missing details have fallbacks' (Wait-For { (Float-Name 'AppText') -eq 'Notification' -and (Float-Name 'TitleText') -eq 'Notification' })
     Add-Note 'remove|20'
-    Assert-That 'removal elsewhere closes the card' (Wait-For { -not (Get-Expanded) })
+    Assert-That 'removal elsewhere removes the pill' (Wait-For { -not (Float-Shown) })
     Assert-That 'no notification text in the log' ((Get-Log) -notmatch 'Hello there|made-up|Title 2')
 
     '--- several applications'
@@ -221,7 +224,7 @@ try {
     Assert-That 'media off reads nothing' ((Get-Log) -notmatch 'media source=')
     Assert-That 'notifications off never opens' (-not (Get-Expanded))
     Stop-Island
-    Start-Island @{ MediaAutoExpand = $true; NotificationDisplay = 'StayCompact'; MediaDisplay = 'PlayingOnly' }
+    Start-Island @{ MediaAutoExpand = $true; MediaDisplay = 'PlayingOnly' }
     Assert-That 'auto expand opens for the track' (Wait-For { (Get-Log) -match ' expanded=True' })
     Assert-That 'and closes again' (Wait-For { -not (Get-Expanded) } 7000)
     Send-Player $a 'pause'
@@ -231,12 +234,11 @@ try {
     $before = Get-Count ' expanded=True'
     Add-Note 'add|1|Mail|Compact|b'
     Start-Sleep -Seconds 1
-    Assert-That 'compact notifications do not open' ((Get-Count ' expanded=True') -eq $before)
-    Save-Shot 'compact-notification'
+    Assert-That 'notifications do not open the island' ((Get-Count ' expanded=True') -eq $before)
     Stop-Island
     Start-Island @{ NotificationPreviews = $false }
     Add-Note 'add|1|Mail|Secret|Very secret'
-    Assert-That 'previews off hides title and text' (Wait-For { (Get-Name 'TitleText') -eq 'New notification' -and (Get-Name 'BodyText') -eq '' })
+    Assert-That 'previews off hides title and text' (Wait-For { (Float-Name 'TitleText') -eq 'New notification' -and (Float-Name 'BodyText') -eq '' })
 }
 finally {
     Stop-Island

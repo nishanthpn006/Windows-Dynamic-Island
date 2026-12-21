@@ -1,12 +1,11 @@
 using Island.Core.Media;
-using Island.Core.Notifications;
 using Island.Core.Settings;
 
 namespace Island.Core;
 
-public enum IslandContent { Idle, Media, Notification }
+public enum IslandContent { Idle, Media }
 
-/// <summary>What the island has to show. A notification covers media, which returns when it goes.</summary>
+/// <summary>What the island has to show. Notifications are not its business: they float on their own.</summary>
 public static class Presentation
 {
     public static bool ShowsMedia(MediaSnapshot? media, IslandSettings settings) =>
@@ -14,9 +13,6 @@ public static class Presentation
         && (media.State == PlaybackState.Playing
             || settings.MediaDisplay == MediaDisplay.PlayingAndPaused && media.State == PlaybackState.Paused);
 
-    public static IslandContent Choose(
-        NotificationItem? notification, MediaSnapshot? media, IslandSettings settings) =>
-        notification is not null && settings.NotificationsEnabled ? IslandContent.Notification
-        : ShowsMedia(media, settings) ? IslandContent.Media
-        : IslandContent.Idle;
+    public static IslandContent Choose(MediaSnapshot? media, IslandSettings settings) =>
+        ShowsMedia(media, settings) ? IslandContent.Media : IslandContent.Idle;
 }
