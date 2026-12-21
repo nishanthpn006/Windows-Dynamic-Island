@@ -128,7 +128,6 @@
                 <local:WebsitesView x:Name="Sites" Visibility="Collapsed" />
                 <local:ShortcutsView x:Name="Launch" Visibility="Collapsed" />
                 <local:AudioView x:Name="Sound" Visibility="Collapsed" />
-                <local:NotificationView x:Name="Card" Visibility="Collapsed" />
             </Grid>
         </Grid>
     </Grid>

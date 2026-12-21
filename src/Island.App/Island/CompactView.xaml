@@ -4,15 +4,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Grid Width="200" Height="36" Padding="8,0,14,0">
-        <Border x:Name="ArtworkFrame" Width="24" Height="24" CornerRadius="6" Background="#22FFFFFF"
-                HorizontalAlignment="Left">
-            <Grid>
-                <FontIcon Glyph="&#xEA8F;" FontSize="12" Opacity="0.7" />
-                <Image x:Name="Artwork" Stretch="UniformToFill" />
-            </Grid>
-        </Border>
-        <TextBlock x:Name="Label" FontSize="12" Margin="32,0,0,0" VerticalAlignment="Center"
-                   TextTrimming="CharacterEllipsis" />
         <StackPanel x:Name="Recording" Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right"
                     VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="Recording">
             <Ellipse Width="8" Height="8" Fill="#FF453A" VerticalAlignment="Center" />

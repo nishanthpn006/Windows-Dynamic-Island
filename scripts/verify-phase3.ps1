@@ -361,17 +361,17 @@ try {
     function Toast($id, $title) { Add-Content (Join-Path $data 'test-notifications.txt') "add|$id|Tester|$title|body" }
     function Card { [bool](Find-All ([Windows.Automation.AutomationElement]::NameProperty) 'Dismiss notification') }
     Toast 1 'first'; Wait 1500
-    Check 'a new notification opens the island with the card' (Card)
+    Check 'a new notification floats as a pill of its own' (Card)
+    Check 'and the island stays closed' ((Last 'expanded=') -match 'False')
     Wait 4500
-    Check 'and closes again' ((Last 'expanded=') -match 'False')
+    Check 'and the pill goes away by itself' (-not (Card))
+    Check 'the island is still closed afterwards' ((Last 'expanded=') -match 'False')
     Open-Island; Toast 2 'second'; Wait 900
-    Check 'a card covers the tab being used' ((Card) -and -not (Has 'Volume'))
+    Check 'a notification closes an open island and floats' ((Card) -and ((Last 'expanded=') -match 'False'))
     Click-On (Find-All ([Windows.Automation.AutomationElement]::NameProperty) 'Dismiss notification' | Select-Object -First 1); Wait 600
-    Check 'dismissing returns to that tab' (Has 'Volume')
-    Click-Id 'ClipboardTab'; Wait 500; Click-Id 'Search'; Wait 500; Toast 3 'third'; Wait 900
-    Check 'no card while typing' ((Has 'Search') -and -not (Card))
-    Click-Id 'HomeTab'; Wait 900
-    Check 'the card waited' (Card)
+    Check 'dismissing the pill leaves the island closed' (-not (Card) -and ((Last 'expanded=') -match 'False'))
+    Open-Island; Click-Id 'ClipboardTab'; Wait 500; Toast 3 'third'; Wait 900
+    Check 'a notification during use still closes it and floats' ((Card) -and ((Last 'expanded=') -match 'False'))
     Check 'notification text is not in the log' (-not ((Get-Log) -match 'Tester'))
     [M]::SetCursorPos(200, 800) | Out-Null; Wait 5000
     Get-Log | Select-String 'ERROR|WARN|animation to 1' | Select-Object -Last 5

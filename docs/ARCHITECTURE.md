@@ -90,11 +90,11 @@ obeyed. The current line comes from the position Windows reports, with one timer
 set for the next line, so there is no separate clock to drift.
 
 ## Content and priority
-`IslandContentView` lays out exactly one of idle, media or notification, so
-cards cannot overlap. A notification covers media; media returns when the queue
-empties. `Coordinator` (Core) opens the island for a new notification, or for a
-new track if asked to, using the `Peeking` state. A pinned or hovered island is
-never taken over.
+`IslandContentView` lays out exactly one of idle or media on Home, so cards
+cannot overlap. `Coordinator` (Core) opens the island by itself only for a new
+track, if asked to, using the `Peeking` state. A pinned or hovered island is
+never taken over. Notifications are not the island's business at all (see
+"Floating notification" below).
 
 Continuous XAML animations cost about a third of a core on a 144 Hz display, so
 the playback bars step on a 150 ms timer, and only while visible.
@@ -126,11 +126,26 @@ WinUI with an access violation a few seconds after launch.
 `TabSelection` (Core) remembers the user's tab; an island that opened by itself
 shows Home. The
 Notifications section lists up to 20 notifications of this session from
-`NotificationQueue.Recent`, held in memory only. An arriving card covers
-whichever other tab is showing, and waits while
-the user is typing, dragging or picking files. Those also `Hold` the state
-machine, so the island does not close under them. Views follow their data only
-while they can be seen.
+`NotificationQueue.Recent`, held in memory only. Typing, dragging or picking files
+`Hold` the state machine, so the island does not close under them; releasing the
+hold with the pointer outside closes it. Views follow their data only while they
+can be seen.
+
+### Floating notification
+`NotificationWindow` is a second, small window made by `IslandWindowInterop`
+(borderless, topmost, tool window, `WS_EX_NOACTIVATE`: it never takes the
+keyboard). It is created when the first notification arrives and only hidden
+afterwards, so an idle session pays nothing for it. It reads the one
+`NotificationQueue`, which stays the only source, timer and history: it asks
+nothing of `Coordinator`: a notification cannot open, hold or resize the island,
+and dismissing one cannot change which section is selected. A new one does close an
+open island (one `Dismiss`), so the pill has the top centre to itself. The pill sits at the top centre (`NotificationPlacement`, Core)
+of the island's display, clear of the centred island, the taskbar and Start.
+It fades and scales in and out, shows a countdown line over the queue's
+`Duration`, pauses (via `NotificationQueue.Hold`) while the pointer is on it,
+and shows up to two thinner layers behind it for notifications still waiting.
+It is hidden with the island in fullscreen or when the island is hidden from
+the tray.
 
 ## Site icons
 `SiteIcons` (Core) asks a pinned site for `/apple-touch-icon.png`, then

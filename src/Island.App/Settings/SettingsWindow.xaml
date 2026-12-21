@@ -127,7 +127,6 @@
                             <NumberBox x:Name="NotificationSeconds" Header="Dismiss after (seconds)"
                                        SpinButtonPlacementMode="Inline" Minimum="2" Maximum="30" SmallChange="1"
                                        ValueChanged="OnNumberChanged" />
-                            <ComboBox x:Name="NotificationShows" Header="When one arrives" SelectionChanged="OnChanged" />
                             <TextBlock Text="Apps left out" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                             <StackPanel x:Name="NotificationExclusions" Spacing="6" />
                             <Button x:Name="ClearNotifications" Content="Clear notification history"

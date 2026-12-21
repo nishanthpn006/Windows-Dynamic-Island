@@ -42,6 +42,8 @@ public sealed partial class IslandWindow : Window
     private readonly LyricsService _words;
     private readonly INotificationSource _source;
     private readonly NotificationQueue _notifications;
+    private NotificationWindow? _floating;
+    private uint? _announced;
     private readonly Coordinator _coordinator;
     private readonly ClipboardFeature _clipboard;
     private readonly ShelfFeature _shelf;
@@ -92,10 +94,9 @@ public sealed partial class IslandWindow : Window
         _media = new MediaSessionService(DispatcherQueue, logger);
         _notifications = new NotificationQueue(new DispatcherDelayScheduler(DispatcherQueue));
         var mediaPeek = new DispatcherDelayScheduler(DispatcherQueue);
-        _coordinator = new Coordinator(_controller, _notifications, mediaPeek, PointerInside);
+        _coordinator = new Coordinator(_controller, mediaPeek, PointerInside);
         Body.Attach(_media, _notifications);
         Body.QuitRequested += Quit;
-        Body.CloseRequested += () => _controller.Send(IslandInput.Dismiss);
         _clipboard = new ClipboardFeature(data.Path, logger, DispatcherQueue);
         Body.Clipboard.Attach(_clipboard);
         Body.Clipboard.TurnOnRequested += TurnOnClipboard;
@@ -131,9 +132,23 @@ public sealed partial class IslandWindow : Window
         };
         _notifications.Changed += () =>
         {
-            Body.Refresh(_settings);
-            _coordinator.NotificationsChanged(_settings);
-            ShowClosed();
+            Body.Refresh(_settings); // the lists inside the island
+            if (_floating is null && _notifications.Current is not null)
+            {
+                // Made when the first one arrives, so that a session without notifications never pays for it.
+                _floating = new NotificationWindow(_notifications, () => DisplayPlacement.Choose(_displays.Displays, _settings),
+                    () => _controller.Expanded
+                        ? _settings.VerticalOffset + Body.ExpandedHeight * _settings.SizePercent / 100.0 + 12
+                        : 0);
+                _floating.Apply(_settings);
+                _floating.Suppress(_suppressed);
+            }
+            // A new notification takes the top centre: an open island closes and the pill appears there.
+            uint? current = _notifications.Current?.Id;
+            if (current is not null && current != _announced && _controller.Expanded)
+                _controller.Send(IslandInput.Dismiss);
+            _announced = current;
+            _floating?.Update();
         };
         source.Arrived += item =>
         {
@@ -186,6 +201,7 @@ public sealed partial class IslandWindow : Window
             _microphone.Dispose();
             _widgets.Dispose();
             _notifications.Clear();
+            _floating?.Close();
             _media.Dispose();
             _words.Dispose();
             CompositionTarget.Rendering -= OnFrame;
@@ -218,6 +234,7 @@ public sealed partial class IslandWindow : Window
         Body.Websites.Reload();
         foreach (var excluded in _notifications.Recent.Where(r => !NotificationRules.Allows(r.Item.AppName, settings)).ToList())
             _notifications.Remove(excluded.Item.Id);
+        _floating?.Apply(settings);
         RefreshBody();
         Apply();
         _controller.LeaveDelay = TimeSpan.FromMilliseconds(Math.Clamp(settings.LeaveDelayMilliseconds, 0, 2000));
@@ -311,6 +328,7 @@ public sealed partial class IslandWindow : Window
             return;
 
         _suppressed = hide;
+        _floating?.Suppress(hide);
         _logger.LogInformation("hidden={Hidden}", hide);
         if (hide)
         {
@@ -334,6 +352,7 @@ public sealed partial class IslandWindow : Window
     // Something once left the island behind another window; take the place back whenever it matters.
     private void KeepOnTop()
     {
+        _floating?.KeepOnTop();
         if (!_shown || _suppressed)
             return;
         if (!_window.IsTopmost)
@@ -377,7 +396,7 @@ public sealed partial class IslandWindow : Window
         : default;
 
     private PixelRect Region(double progress, double height, double? width = null) => IslandLayout.Region(
-        IslandLayout.Shape(_settings.Mode, progress, height, Body.Radius(_settings), width ?? Body.ExpandedWidth), _window.Bounds, _window.Scale,
+        IslandLayout.Shape(_settings.Mode, progress, height, _settings.CornerRadius, width ?? Body.ExpandedWidth), _window.Bounds, _window.Scale,
         _settings.SizePercent / 100.0);
 
     private void UpdateRegion() => _window.SetInteractiveRegion(CurrentRegion());
@@ -415,10 +434,7 @@ public sealed partial class IslandWindow : Window
         if (state is IslandState.Collapsed or IslandState.Hidden)
         {
             _holds.Clear();
-            Body.SetBusy(false);
         }
-        // A card stays while the pointer is on the island.
-        _notifications.Hold(state is IslandState.Expanded);
         if (state is IslandState.Expanded or IslandState.ClosePending)
             _pointerWatch.Start();
         else
@@ -427,7 +443,9 @@ public sealed partial class IslandWindow : Window
 
     private void CheckPointer()
     {
-        if (!Body.IsSeeking) // a drag may wander outside
+        // A thumb being dragged may wander outside. That needs a button down: a flag left set by a release
+        // that never arrived must not stop the island from ever closing again.
+        if (!(Body.IsSeeking && IslandWindowInterop.MouseButtonDown))
             _controller.ReportPointer(PointerInside());
     }
 
@@ -475,6 +493,7 @@ public sealed partial class IslandWindow : Window
             _height.Snap(Body.ExpandedHeight);
             _width.Snap(Body.ExpandedWidth);
         }
+        _floating?.Reposition();
         _animator.SetTarget(expanded, reduced);
         Body.SetState(expanded, _suppressed, reduced);
         if (expanded)
@@ -520,7 +539,6 @@ public sealed partial class IslandWindow : Window
     {
         _holds.Add(reason);
         _controller.Send(IslandInput.Hold);
-        Body.SetBusy(true);
     }
 
     private void Release(HoldReason reason)
@@ -528,7 +546,6 @@ public sealed partial class IslandWindow : Window
         if (!_holds.Remove(reason))
             return;
         _controller.Send(IslandInput.Release);
-        Body.SetBusy(false);
     }
 
     private void OnPreviewKey(object sender, KeyRoutedEventArgs e)
@@ -567,7 +584,7 @@ public sealed partial class IslandWindow : Window
 
     private void Apply()
     {
-        var shape = IslandLayout.Shape(_settings.Mode, _animator.Progress, _height.Value, Body.Radius(_settings), _width.Value);
+        var shape = IslandLayout.Shape(_settings.Mode, _animator.Progress, _height.Value, _settings.CornerRadius, _width.Value);
         Pill.Width = shape.Width;
         Pill.Height = shape.Height;
         Pill.Margin = new Thickness(0, shape.TopGap, 0, 0);

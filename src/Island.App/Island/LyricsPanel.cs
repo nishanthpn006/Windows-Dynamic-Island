@@ -73,11 +73,13 @@ internal sealed class LyricsPanel : Grid
         ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
         ColumnDefinitions.Add(new() { Width = GridLength.Auto });
 
-        // The pill: its own surface, a thin edge and a soft shadow.
+        // A translucent layer over the island's blurred artwork: a little lighter at the top, a thin edge.
+        var sheen = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(0, 1) };
+        sheen.GradientStops.Add(new GradientStop { Color = ColorHelper.FromArgb(0x18, 0xFF, 0xFF, 0xFF), Offset = 0 });
+        sheen.GradientStops.Add(new GradientStop { Color = ColorHelper.FromArgb(0x06, 0xFF, 0xFF, 0xFF), Offset = 1 });
         var surface = new Border
         {
-            CornerRadius = new(32), BorderThickness = new(1), Background = Token("IslandTileBrush"),
-            BorderBrush = Token("IslandStrokeBrush"), Translation = new(0, 0, 24), Shadow = new ThemeShadow(),
+            CornerRadius = new(24), BorderThickness = new(1), Background = sheen, BorderBrush = Token("IslandStrokeBrush"),
         };
         SetColumnSpan(surface, 4);
         Children.Add(surface);
@@ -307,13 +309,20 @@ internal sealed class LyricsPanel : Grid
 
         foreach (var line in _lyrics?.Lines ?? [])
         {
-            var text = Text(_size, Timed ? 0 : 0.85);
+            // Every line is set at the size of the current one and the others are scaled down, so a change
+            // of line moves nothing around: opacity and scale ease, the text never reflows.
+            var text = Text(Timed ? _currentSize : _size, Timed ? 0 : 0.85);
+            text.FontWeight = Timed ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+            text.SizeChanged += (_, _) => text.CenterPoint = new((float)(text.ActualWidth / 2), (float)(text.ActualHeight / 2), 0);
             text.Text = line.Text.Length > 0 ? line.Text : Timed ? "♪" : " ";
             text.TextWrapping = TextWrapping.Wrap;
             text.MaxLines = Timed ? 2 : 0;
             text.TextAlignment = TextAlignment.Center;
             if (!Still)
-                text.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(180) };
+            {
+                text.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(220) };
+                text.ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(220) };
+            }
             _lines.Children.Add(text);
         }
         _scroll.ChangeView(null, 0, null, true);
@@ -349,8 +358,8 @@ internal sealed class LyricsPanel : Grid
     {
         var line = (TextBlock)_lines.Children[index];
         bool current = index == _active;
-        line.FontSize = current ? _currentSize : _size;
-        line.FontWeight = current ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+        float scale = current ? 1f : (float)(_size / _currentSize);
+        line.Scale = new System.Numerics.Vector3(scale, scale, 1);
         // Scrolling by hand is only possible with auto-scroll off, and then every line must be readable.
         bool near = _active < 0 ? index < 2 : Math.Abs(index - _active) == 1;
         line.Opacity = current ? 1 : near || !_autoScroll ? 0.45 : 0;

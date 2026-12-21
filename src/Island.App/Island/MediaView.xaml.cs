@@ -128,7 +128,7 @@ public sealed partial class MediaView : UserControl
     {
         _live = live;
         if (!live)
-            IsSeeking = false;
+            IsSeeking = _turning = false;
         ShowPosition();
         UpdateClock();
         _lyrics.SetLive(live && _showLyrics);

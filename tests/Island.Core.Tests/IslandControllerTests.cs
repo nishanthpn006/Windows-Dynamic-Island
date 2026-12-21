@@ -141,4 +141,29 @@ public class IslandControllerTests
         _controller.Send(IslandInput.TogglePin);
         Assert.Equal([IslandState.Pinned, IslandState.Expanded], states);
     }
+
+    [Fact]
+    public void Releasing_a_hold_after_the_pointer_left_closes_the_island()
+    {
+        _controller.ReportPointer(inside: true);
+        _controller.Send(IslandInput.Hold);
+        _controller.ReportPointer(inside: false); // swallowed while held
+        Assert.Equal(IslandState.Expanded, _controller.State);
+
+        _controller.Send(IslandInput.Release);
+        Assert.Equal(IslandState.ClosePending, _controller.State);
+        _scheduler.Elapse();
+
+        Assert.Equal((IslandState.Collapsed, false), (_controller.State, _controller.Expanded));
+    }
+
+    [Fact]
+    public void Releasing_a_hold_with_the_pointer_still_inside_keeps_the_island_open()
+    {
+        _controller.ReportPointer(inside: true);
+        _controller.Send(IslandInput.Hold);
+        _controller.Send(IslandInput.Release);
+
+        Assert.Equal(IslandState.Expanded, _controller.State);
+    }
 }
