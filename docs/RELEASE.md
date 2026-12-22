@@ -20,22 +20,21 @@ MSIX installer, x64, self-contained, proprietary licence.
 
 ## Blockers
 
-1. **The self-contained build crashed at startup on this PC.** `Island.App.exe` from the publish folder
-   exited within seconds with exception `0xC0000602` in `CoreMessagingXP.dll`. The crash report names the
-   package `WindowsDynamicIsland_1.0.0.0`, so the identity package registered here for development was
-   applied to it. The most likely cause is a bundled Windows App Runtime clashing with the sparse
-   package's framework dependency, but this is **not confirmed**. It has not been tried on a machine
-   without the dev identity package. Needed: a test on a clean Windows 11 PC or VM.
-   Reproduced on 2026-12-22 with `scripts/smoke-test.ps1` on a build of `be43489`: same code
-   (`0xC0000602`, a fail-fast) and module, and no `island.log`, so it dies before the app's first
-   log line. The normal framework-dependent Release build passes the same test with the package
-   registered, so identity alone does not crash the app.
+1. **Self-contained build: one startup crash fixed, one left on the development PC.**
+   - *Fixed:* publish left out the app's `.xbf` files and `Island.App.pri`, so the window's XAML
+     could not load (`XamlParseException`, `0xC000027B` on the runner). `EnableMsixTooling` in
+     `Island.App.csproj` puts them back.
+   - *Open:* with the dev identity package registered, the self-contained exe still fails fast
+     (`0xC0000602` in the bundled `CoreMessagingXP.dll`). The same publish built without the
+     `<msix>` element in its manifest starts normally on this PC (2026-12-22), so it is the package
+     identity combined with the bundled runtime. A PC without the dev package is not affected; a
+     future packaged (MSIX) release with a self-contained runtime could be, and needs testing.
 
 ### Launch test
 
 `.github/workflows/smoke.yml` builds the zip on `windows-latest`, unzips it, launches it for 30 s
-and uploads the report and logs (run locally: `scripts/smoke-test.ps1 -Exe <path>`). **Not yet run
-on GitHub.** The runner is Windows Server, not Windows 11, so read it with these limits:
+and uploads the report and logs (run locally: `scripts/smoke-test.ps1 -Exe <path>`). Its first run
+found the missing XAML files. The runner is Windows Server, not Windows 11, so read it with these limits:
 - A pass shows the zip starts without the dev package. It does not show it starts on Windows 11,
   whose system components and installed runtimes differ.
 - A fail may come from the runner itself (no real desktop session or GPU) and needs its log read

@@ -9,6 +9,8 @@
     <!-- dotnet publish -p:ReleasePackage=true: .NET and the Windows App Runtime are bundled, so nothing needs installing. -->
     <SelfContained Condition="'$(ReleasePackage)' == 'true'">true</SelfContained>
     <WindowsAppSDKSelfContained Condition="'$(ReleasePackage)' == 'true'">true</WindowsAppSDKSelfContained>
+    <!-- Without this, publish leaves out the .xbf files and Island.App.pri, and the app cannot load its XAML. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <Version>1.0.0-rc.1</Version>
     <Product>Windows Dynamic Island</Product>
     <Copyright>Copyright (c) 2026. All rights reserved.</Copyright>
