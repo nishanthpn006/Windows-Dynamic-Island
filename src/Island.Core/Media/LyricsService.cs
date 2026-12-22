@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
 
 namespace Island.Core.Media;
@@ -28,9 +29,19 @@ public sealed class LyricsService : IDisposable
             Timeout = TimeSpan.FromSeconds(10),
             MaxResponseContentBufferSize = 2 * 1024 * 1024,
         };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("WindowsDynamicIsland/1.0");
+        if (!_http.DefaultRequestHeaders.UserAgent.TryParseAdd(UserAgent()))
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("WindowsDynamicIsland");
         _file = Path.Combine(directory, "lyrics.json");
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
+    }
+
+    // LRCLIB asks clients to name themselves: app, version and a project page (never a personal address).
+    private static string UserAgent()
+    {
+        var version = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion?.Split('+')[0];
+        return $"WindowsDynamicIsland/{(string.IsNullOrWhiteSpace(version) ? "1.0" : version)} " +
+            "(+https://github.com/nishanthpn006/Windows-Dynamic-Island)";
     }
 
     private sealed record Entry(LyricsRecord? Record, DateTimeOffset At);

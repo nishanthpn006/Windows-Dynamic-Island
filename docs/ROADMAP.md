@@ -156,7 +156,7 @@ Status as of 2026-12-22. Nothing here is a measured result unless it says so.
 
 | Milestone | Status | Open items |
 |---|---|---|
-| M1 Performance baseline | Done | Measured 2026-12-22 with `scripts/measure-performance.ps1` (results below). Music, lyrics, Widgets in use and a multi-hour soak are not yet measured. |
+| M1 Performance baseline | Done | Measured 2026-12-22 with `scripts/measure-performance.ps1` (results below). Music, lyrics and Widgets in use measured with `scripts/measure-activity.ps1`. A 1-hour soak is done; nothing longer has been run. |
 | M2 Visual redesign | Done | Quick Controls Sound and Brightness sliders (radius 16) checked on screen at 125% on 2026-12-22: track, filled part and tiles share one rounded shape. Lyrics button aligned with the status text (checked 2026-12-21). |
 | M3 Media and notifications | Mostly done | Spotify and reduced motion untested. |
 | M4 Widgets, Quick Controls, Clipboard, File Shelf | Done | Clipboard and File Shelf inspected on 2026-12-22: filter chips, rounded cards and empty state match the other tabs and nothing was hard to use, so no redesign. Only two clipboard items were on screen; long lists were not checked. |
@@ -192,3 +192,26 @@ Stability (same build, test player and made-up notifications only):
   handles +10; 200 notifications: +0.6 MB; 20 of 20 exits while expanded were clean.
 - No leak found, so no code was changed. Not covered: artwork from a real player,
   lyrics fetching, Widgets in use, and a multi-hour soak.
+
+Activity runs (Release build of commit `57770a1` plus the uncommitted LRCLIB
+User-Agent change, `scripts/measure-activity.ps1`, one 5-minute run each, a sample
+every 10 s, test music player, island expanded; CPU is a share of the whole machine):
+
+| Scenario | CPU mean / max | Private MB first / last / max | Working set MB, last | Handles first / last | Threads first / last |
+|---|---|---|---|---|---|
+| Music (Home tab) | 0.08 / 0.15 % | 115.8 / 113.1 / 115.8 | 199 | 2123 / 2073 | 59 / 49 |
+| Lyrics view | 0.07 / 1.47 % | 117.6 / 115.6 / 119.1 | 214 | 2297 / 2290 | 66 / 54 |
+| Widgets tab | 0.16 / 0.47 % | 125.3 / 127.8 / 132.2 | 220 | 2166 / 2126 | 60 / 50 |
+| Widgets tab, music in background | 0.10 / 1.30 % | 125.4 / 126.5 / 132.4 | 184 | 2167 / 2141 | 61 / 49 |
+
+No crash, and no sustained growth within 5 minutes; this is too short to rule out a
+slow leak. What was on screen was not captured, so loaded lyrics and weather are
+not confirmed. One run each, so there is no variation figure.
+
+One-hour soak (island collapsed, test music, a track change every 5 minutes,
+a sample every 60 s): CPU mean 0.17 %, max 0.87 %. Private memory 97.7 MB at the
+start, 106.9 MB at the end, peak 112.2; the fitted trend is +5.7 MB/h over the
+whole hour and -6.9 MB/h over the second half, so the rise came early. Handles
+1980 to 2081, threads 49 to 46. No crash. The island log had one handled error
+while the test player was starting (media session not ready, `0x80070015`), and
+the next read succeeded. Runs longer than 1 hour were not done.
