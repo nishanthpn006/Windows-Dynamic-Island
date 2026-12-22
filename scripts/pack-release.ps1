@@ -3,7 +3,8 @@
   Builds the self-contained x64 app and zips it with a SHA-256 checksum. Local only: nothing is signed,
   uploaded or published.
 .DESCRIPTION
-  Output goes to -OutDir. The zip holds the app and the Windows App Runtime, so nothing has to be
+  Output goes to -OutDir, including the intermediate build, so the normal bin and obj folders are
+  left alone. The zip holds the app and the Windows App Runtime, so nothing has to be
   installed first. Windows notifications still need a signed identity package (see docs/RELEASE.md).
 #>
 param(
@@ -14,7 +15,7 @@ $ErrorActionPreference = 'Stop'
 $root = Join-Path $PSScriptRoot '..'
 $stage = Join-Path $OutDir 'WindowsDynamicIsland'
 Remove-Item $OutDir -Recurse -Force -ErrorAction SilentlyContinue
-dotnet publish (Join-Path $root 'src\Island.App\Island.App.csproj') -c Release -r win-x64 -p:Platform=x64 -p:ReleasePackage=true -o $stage --nologo
+dotnet publish (Join-Path $root 'src\Island.App\Island.App.csproj') -c Release -r win-x64 -p:Platform=x64 -p:ReleasePackage=true --artifacts-path (Join-Path $OutDir 'build') -o $stage --nologo
 if ($LASTEXITCODE) { throw 'publish failed' }
 Copy-Item (Join-Path $root 'docs\INSTALL.md') $stage
 $zip = Join-Path $OutDir "WindowsDynamicIsland-$Version-win-x64.zip"
