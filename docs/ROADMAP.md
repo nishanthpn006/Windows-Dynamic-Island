@@ -152,18 +152,43 @@ the highlighted day against Windows and compare each graph with its value.
 Charging and low-level transitions still need a physical battery check.
 
 ## Phase 5: polish and release
-Status as of 2026-12-21. Nothing here is a measured result unless it says so.
+Status as of 2026-12-22. Nothing here is a measured result unless it says so.
 
 | Milestone | Status | Open items |
 |---|---|---|
-| M1 Performance baseline | Partly done | The 2026-12-19 and 2026-12-20 figures predate the icon dock, floating notification window, new lyrics view and widgets redesign. No startup time, no repeats, no long run. |
-| M2 Visual redesign | Mostly done | Quick Controls slider look (corner radius 16) not yet confirmed on screen. |
+| M1 Performance baseline | Done | Measured 2026-12-22 with `scripts/measure-performance.ps1` (results below). Music, lyrics, Widgets in use and a multi-hour soak are not yet measured. |
+| M2 Visual redesign | Done | Quick Controls Sound and Brightness sliders (radius 16) checked on screen at 125% on 2026-12-22: track, filled part and tiles share one rounded shape. Lyrics button aligned with the status text (checked 2026-12-21). |
 | M3 Media and notifications | Mostly done | Spotify and reduced motion untested. |
-| M4 Widgets, Quick Controls, Clipboard, File Shelf | Mostly done | Widgets manually verified. Clipboard and File Shelf have had no Phase 5 redesign pass; decide whether they need one. |
+| M4 Widgets, Quick Controls, Clipboard, File Shelf | Done | Clipboard and File Shelf inspected on 2026-12-22: filter chips, rounded cards and empty state match the other tabs and nothing was hard to use, so no redesign. Only two clipboard items were on screen; long lists were not checked. |
 | M5 Settings | Done | Manually verified. |
-| M6 Optimisation | Partly done | No leak or soak test. Subscriptions, timers and disposal not audited with a heap diff. |
-| M7 Testing | Partly done | Only 1920x1080 at 125% on one monitor has been exercised. Multiple monitors, other scales, fullscreen, sleep and resume, Explorer restart and Spotify are untested. |
-| M8 Packaging and release | Not started | No installer, version, release notes, assets or CI. Notifications need a signed identity package. Open-Meteo's free service is non-commercial. No distribution licence chosen. |
+| M6 Optimisation | Done, no fix needed | Open/close cycles, track changes, notifications and shutdown showed no leak (results below). Artwork, lyrics fetching, Widgets in use and a long soak not covered. |
+| M7 Testing | Partly done | All five desktop scripts and 395 unit tests passed on 2026-12-22 except two registry checks that the tool session cannot see. Other scales, sleep, lock, Explorer restart, multiple monitors, fullscreen games and Spotify are pending: see `docs/VALIDATION.md`. |
+| M8 Packaging and release | Prepared, blocked | Version, CI workflow, changelog, zip and checksum script, placeholder logo added. Blocked by a startup crash of the self-contained build on this PC, no signing certificate and no release-ready MSIX manifest: see `docs/RELEASE.md`. |
 
 Order: slider confirmation and docs, then M1, M6, M7, M8. Unit tests: 395
 passing at the last run.
+
+### Phase 5 measurements (2026-12-22)
+Release build from commit `70b93bd`, 1920x1080 at 125%, 144 Hz, measured with
+`scripts/measure-performance.ps1` (5 runs, 30 s samples; raw rows kept locally).
+Nothing here is estimated except startup, which is the time until CPU use settles.
+
+| Scenario | Mean | Std dev | Min-max |
+|---|---|---|---|
+| Startup to settled | 2.53 s | 0.16 s | 2.44-2.82 s |
+| Idle CPU, 30 s | 634 ms | 1401 ms | 0-3141 ms (run 1 only; runs 2-5 used 0-31 ms) |
+| Idle private / working set | 95.4 / 173 MB | 5.2 / 3.6 MB | 93-105 / 172-180 MB |
+| Expanded (Home) private / working set | 103 / 177 MB | 0.7 / 2.0 MB | 102-104 / 176-180 MB |
+| Handles / threads, idle | about 1,965 / 52 | | |
+
+Compared with 2026-12-19/20 (52-59 MB private, 0 ms idle CPU): idle memory is
+higher after the widgets, GPU counters, floating notification window and lyrics
+were added; which one is not measured. Startup time was not measured before.
+
+Stability (same build, test player and made-up notifications only):
+- 400 open and close cycles: private memory rose once (93 to 109 MB in the first
+  50) then stayed 108-110 MB; handles flat at about 2,025.
+- 650 track changes with the island open: private memory 108-111 MB throughout,
+  handles +10; 200 notifications: +0.6 MB; 20 of 20 exits while expanded were clean.
+- No leak found, so no code was changed. Not covered: artwork from a real player,
+  lyrics fetching, Widgets in use, and a multi-hour soak.

@@ -6,6 +6,12 @@
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
+    <!-- dotnet publish -p:ReleasePackage=true: .NET and the Windows App Runtime are bundled, so nothing needs installing. -->
+    <SelfContained Condition="'$(ReleasePackage)' == 'true'">true</SelfContained>
+    <WindowsAppSDKSelfContained Condition="'$(ReleasePackage)' == 'true'">true</WindowsAppSDKSelfContained>
+    <Version>1.0.0-rc.1</Version>
+    <Product>Windows Dynamic Island</Product>
+    <Copyright>Copyright (c) 2026. All rights reserved.</Copyright>
     <UseWinUI>true</UseWinUI>
     <!-- Unpackaged, using the installed Windows App Runtime. -->
     <WindowsPackageType>None</WindowsPackageType>
