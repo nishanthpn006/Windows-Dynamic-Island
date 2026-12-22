@@ -1,0 +1,30 @@
+# Does the self-contained zip start on a machine that has never seen the project?
+# windows-latest is Windows Server, not Windows 11: see "Launch test" in docs/RELEASE.md.
+name: Launch test
+on:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  launch:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build the self-contained zip
+        shell: pwsh
+        run: ./scripts/pack-release.ps1 -OutDir "$env:RUNNER_TEMP/artifacts"
+      - name: Unzip and launch
+        shell: pwsh
+        run: |
+          Expand-Archive "$env:RUNNER_TEMP/artifacts/*.zip" "$env:RUNNER_TEMP/app"
+          ./scripts/smoke-test.ps1 -Exe "$env:RUNNER_TEMP/app/Island.App.exe" -OutDir "$env:RUNNER_TEMP/smoke"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launch-report
+          path: |
+            ${{ runner.temp }}/smoke/smoke-report.txt
+            ${{ runner.temp }}/smoke/data/logs

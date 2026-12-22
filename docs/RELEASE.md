@@ -26,6 +26,22 @@ MSIX installer, x64, self-contained, proprietary licence.
    applied to it. The most likely cause is a bundled Windows App Runtime clashing with the sparse
    package's framework dependency, but this is **not confirmed**. It has not been tried on a machine
    without the dev identity package. Needed: a test on a clean Windows 11 PC or VM.
+   Reproduced on 2026-12-22 with `scripts/smoke-test.ps1` on a build of `be43489`: same code
+   (`0xC0000602`, a fail-fast) and module, and no `island.log`, so it dies before the app's first
+   log line. The normal framework-dependent Release build passes the same test with the package
+   registered, so identity alone does not crash the app.
+
+### Launch test
+
+`.github/workflows/smoke.yml` builds the zip on `windows-latest`, unzips it, launches it for 30 s
+and uploads the report and logs (run locally: `scripts/smoke-test.ps1 -Exe <path>`). **Not yet run
+on GitHub.** The runner is Windows Server, not Windows 11, so read it with these limits:
+- A pass shows the zip starts without the dev package. It does not show it starts on Windows 11,
+  whose system components and installed runtimes differ.
+- A fail may come from the runner itself (no real desktop session or GPU) and needs its log read
+  before blaming the build.
+- It only checks start-up and the window being shown: not notifications, media, tray, display
+  scaling or anything seen on screen.
 2. **No signing certificate.** MSIX must be signed by a certificate Windows trusts, and notifications
    need the package identity. Self-signed certificates only work after the user trusts them
    machine-wide, which is not acceptable for public users.
