@@ -15,7 +15,7 @@ MSIX installer, x64, self-contained, proprietary licence.
 | Install notes | `docs/INSTALL.md`, also placed inside the zip |
 | Self-contained build | `dotnet publish -p:ReleasePackage=true` bundles .NET and the Windows App Runtime: 234 MB on disk, 90 MB zipped |
 | Zip and checksum | `scripts/pack-release.ps1` writes the unsigned zip and `SHA256SUMS.txt` to `artifacts/` (ignored by Git) |
-| App and tray icon | `src/Island.App/app.ico`, matching logo assets in `packaging/Assets`; tray icon confirmed on screen on the development PC; not yet re-checked after quit and restart |
+| App and tray icon | `src/Island.App/app.ico`, matching logo assets in `packaging/Assets`; tray icon confirmed on screen on the development PC; also after quit and restart |
 | CI | `.github/workflows/ci.yml` (build and tests) and `smoke.yml` (launch test) pass; Node 20 deprecation notice for the two actions |
 | Changelog | `CHANGELOG.md` |
 
@@ -75,7 +75,7 @@ shipping needs their notices). Segoe fonts and icons are system fonts and are no
 - [ ] Decide version and bump `Version` and the manifest.
 - [x] Replace the placeholder logo and the tray icon.
 - [x] Confirm the tray icon on screen.
-- [ ] Confirm the tray icon returns after quit and restart.
+- [x] Confirm the tray icon returns after quit and restart.
 - [ ] Start the zip on a clean Windows 11 PC.
 - [ ] Complete the LRCLIB licensing and terms review.
 - [ ] Obtain a signing certificate and set the manifest publisher to match.
