@@ -115,6 +115,9 @@ internal static class Native
     [DllImport("shell32.dll", EntryPoint = "Shell_NotifyIconW", CharSet = CharSet.Unicode)]
     public static extern bool Shell_NotifyIcon(uint message, ref NOTIFYICONDATA data);
     [DllImport("user32.dll", EntryPoint = "LoadIconW")] public static extern nint LoadIcon(nint instance, nint name);
+    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+    [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", CharSet = CharSet.Unicode)] public static extern nint GetModuleHandle(string? name);
+    [DllImport("user32.dll", EntryPoint = "LoadImageW")] public static extern nint LoadImage(nint instance, nint name, uint type, int cx, int cy, uint flags);
     [DllImport("user32.dll", EntryPoint = "RegisterWindowMessageW", CharSet = CharSet.Unicode)]
     public static extern uint RegisterWindowMessage(string name);
     [DllImport("user32.dll", EntryPoint = "CreateWindowExW", CharSet = CharSet.Unicode)]
