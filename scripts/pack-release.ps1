@@ -16,6 +16,7 @@ $stage = Join-Path $OutDir 'WindowsDynamicIsland'
 Remove-Item $OutDir -Recurse -Force -ErrorAction SilentlyContinue
 dotnet publish (Join-Path $root 'src\Island.App\Island.App.csproj') -c Release -r win-x64 -p:Platform=x64 -p:ReleasePackage=true -o $stage --nologo
 if ($LASTEXITCODE) { throw 'publish failed' }
+Copy-Item (Join-Path $root 'docs\INSTALL.md') $stage
 $zip = Join-Path $OutDir "WindowsDynamicIsland-$Version-win-x64.zip"
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()

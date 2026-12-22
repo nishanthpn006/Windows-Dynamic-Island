@@ -12,49 +12,44 @@ MSIX installer, x64, self-contained, proprietary licence.
 | Item | State |
 |---|---|
 | Version | `1.0.0-rc.1` in `src/Island.App/Island.App.csproj` (with product and copyright); the identity manifest says `1.0.0.0` |
+| Install notes | `docs/INSTALL.md`, also placed inside the zip |
 | Self-contained build | `dotnet publish -p:ReleasePackage=true` bundles .NET and the Windows App Runtime: 234 MB on disk, 90 MB zipped |
-| Zip and checksum | `scripts/pack-release.ps1` writes the zip and `SHA256SUMS.txt` to `artifacts/` (ignored by Git); run once, SHA-256 `de01d9ec...01b3` |
-| Logo assets | `packaging/Assets/Logo.png` (150x150) and `Square44x44Logo.png` are **placeholders** I drew; replace with real branding |
-| CI | `.github/workflows/ci.yml` builds and tests on Windows. Passed on `main` (`57770a1`): 0 warnings, 395 tests; Node 20 deprecation notice for the two actions |
+| Zip and checksum | `scripts/pack-release.ps1` writes the unsigned zip and `SHA256SUMS.txt` to `artifacts/` (ignored by Git) |
+| App and tray icon | `src/Island.App/app.ico`, matching logo assets in `packaging/Assets`; the tray appearance has not been confirmed on screen |
+| CI | `.github/workflows/ci.yml` (build and tests) and `smoke.yml` (launch test) pass; Node 20 deprecation notice for the two actions |
 | Changelog | `CHANGELOG.md` |
 
 ## Blockers
 
-1. **Self-contained build: one startup crash fixed, one left on the development PC.**
-   - *Fixed:* publish left out the app's `.xbf` files and `Island.App.pri`, so the window's XAML
-     could not load (`XamlParseException`, `0xC000027B` on the runner). `EnableMsixTooling` in
-     `Island.App.csproj` puts them back.
-   - *Open:* with the dev identity package registered, the self-contained exe still fails fast
-     (`0xC0000602` in the bundled `CoreMessagingXP.dll`). The same publish built without the
-     `<msix>` element in its manifest starts normally on this PC (2026-12-22), so it is the package
-     identity combined with the bundled runtime. A PC without the dev package is not affected; a
-     future packaged (MSIX) release with a self-contained runtime could be, and needs testing.
+1. **Not tried on a Windows 11 PC without the dev identity package.** The launch test passes on
+   Windows Server only.
+2. **Self-contained build fails fast on the development PC** (`0xC0000602` in the bundled
+   `CoreMessagingXP.dll`) while the dev identity package is registered. The same publish built
+   without the `<msix>` manifest element starts, so it is package identity plus the bundled runtime.
+   A future MSIX with a self-contained runtime could be affected and needs testing.
+3. **No signing certificate.** MSIX must be signed by a certificate Windows trusts, and notifications
+   need the package identity. Self-signed certificates only work after the user trusts them
+   machine-wide, which is not acceptable for public users.
+4. **The packaged manifest is not release-ready.** `packaging/AppxManifest.xml` is an identity-only
+   (sparse) package: it points at an external folder, depends on the framework package and uses the
+   placeholder publisher `CN=WindowsDynamicIsland`. A real MSIX needs a full-package manifest with a
+   publisher that matches the certificate. None is written yet.
+5. **LRCLIB: licensing and terms review unresolved.** Not approved for public distribution. See below.
+6. **Open-Meteo free tier is non-commercial.** See below.
+7. **Hardware and install checks not done:** see `docs/VALIDATION.md` and the checklists below.
+
+MSIX remains the intended release format. An unsigned **zip** (no notifications) is being prepared as
+a temporary pre-release only; publishing it needs separate approval.
 
 ### Launch test
 
 `.github/workflows/smoke.yml` builds the zip on `windows-latest`, unzips it, launches it for 30 s
-and uploads the report and logs (run locally: `scripts/smoke-test.ps1 -Exe <path>`). Its first run
-found the missing XAML files. The runner is Windows Server, not Windows 11, so read it with these limits:
-- A pass shows the zip starts without the dev package. It does not show it starts on Windows 11,
-  whose system components and installed runtimes differ.
-- A fail may come from the runner itself (no real desktop session or GPU) and needs its log read
-  before blaming the build.
+and uploads the report and logs (run locally: `scripts/smoke-test.ps1 -Exe <path>`). The runner is
+Windows Server, not Windows 11:
+- A pass does not show it starts on Windows 11.
+- A fail may come from the runner itself and needs its log read before blaming the build.
 - It only checks start-up and the window being shown: not notifications, media, tray, display
   scaling or anything seen on screen.
-2. **No signing certificate.** MSIX must be signed by a certificate Windows trusts, and notifications
-   need the package identity. Self-signed certificates only work after the user trusts them
-   machine-wide, which is not acceptable for public users.
-3. **The packaged manifest is not release-ready.** `packaging/AppxManifest.xml` is an identity-only
-   (sparse) package: it points at an external folder, depends on the framework package and uses the
-   placeholder publisher `CN=WindowsDynamicIsland`. A real MSIX needs a full-package manifest holding
-   the files, with a publisher that matches the signing certificate. I did not write one: it cannot be
-   verified without a certificate and a clean machine.
-4. **Tray icon is Windows' generic application icon** (`IDI_APPLICATION`). Real branding is needed.
-5. **Open-Meteo free tier is non-commercial.** See below.
-
-If signing or blocker 1 cannot be resolved, the fallback is a **zip** build without notifications
-(the island works without package identity). That would be a change of distribution strategy, so it
-needs your approval.
 
 ## Signing options
 
@@ -68,19 +63,20 @@ Signing. Check current prices on the vendors' own pages before deciding. Nothing
 | Service | What the app does | Terms found | Action |
 |---|---|---|---|
 | Open-Meteo | Weather and city search, off by default | The free API is for non-commercial use only; commercial means apps with subscriptions or ads, products or promotion; attribution (CC BY 4.0) required; free limits 10,000 per day. Paid plans exist; prices not found. | The app already credits "Weather data by Open-Meteo.com (CC BY 4.0)". If you ever charge or run ads, buy a plan or drop the widget. |
-| LRCLIB | Lyrics, sent only artist, title and length | No terms of use or commercial-use statement; asks clients to identify themselves with a User-Agent (name, version, homepage or email); no attribution rule found; lyrics may be copyrighted by others; not stated what licence the data has | User-Agent now sends name, version and the project homepage (not yet committed). Decide whether showing lyrics is acceptable for a public release. |
+| LRCLIB | Lyrics, sent only artist, title and length | No terms of use or commercial-use statement; asks clients to identify themselves with a User-Agent (name, version, homepage or email); no attribution rule found; lyrics may be copyrighted by others; not stated what licence the data has | User-Agent now sends name, version and the project homepage. **Unresolved:** review whether showing lyrics in a public release is permitted. |
 | Pinned-site icons | Fetches the site's own icon, no cookies | Each site's own terms | None expected |
 
 Other dependencies: Windows App SDK and Microsoft.Extensions (Microsoft, redistributable; self-contained
-shipping needs their notices). Segoe fonts and icons are system fonts and are not bundled. The logo is a
-placeholder.
+shipping needs their notices). Segoe fonts and icons are system fonts and are not bundled.
 
 ## Checklists
 
 **Before building a release**
 - [ ] Decide version and bump `Version` and the manifest.
-- [ ] Replace the placeholder logo and the tray icon.
-- [ ] Resolve the self-contained startup crash on a clean machine.
+- [x] Replace the placeholder logo and the tray icon.
+- [ ] Confirm the tray icon on screen.
+- [ ] Start the zip on a clean Windows 11 PC.
+- [ ] Complete the LRCLIB licensing and terms review.
 - [ ] Obtain a signing certificate and set the manifest publisher to match.
 - [ ] Complete the hardware checklist in `docs/VALIDATION.md`.
 
