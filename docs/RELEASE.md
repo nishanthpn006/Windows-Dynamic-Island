@@ -15,7 +15,7 @@ MSIX installer, x64, self-contained, proprietary licence.
 | Self-contained build | `dotnet publish -p:ReleasePackage=true` bundles .NET and the Windows App Runtime: 234 MB on disk, 90 MB zipped |
 | Zip and checksum | `scripts/pack-release.ps1` writes the zip and `SHA256SUMS.txt` to `artifacts/` (ignored by Git); run once, SHA-256 `de01d9ec...01b3` |
 | Logo assets | `packaging/Assets/Logo.png` (150x150) and `Square44x44Logo.png` are **placeholders** I drew; replace with real branding |
-| CI | `.github/workflows/ci.yml` builds and tests on Windows. **Never run**: it only runs once pushed |
+| CI | `.github/workflows/ci.yml` builds and tests on Windows. Passed on `main` (`57770a1`): 0 warnings, 395 tests; Node 20 deprecation notice for the two actions |
 | Changelog | `CHANGELOG.md` |
 
 ## Blockers
@@ -53,7 +53,7 @@ Signing. Check current prices on the vendors' own pages before deciding. Nothing
 | Service | What the app does | Terms found | Action |
 |---|---|---|---|
 | Open-Meteo | Weather and city search, off by default | The free API is for non-commercial use only; commercial means apps with subscriptions or ads, products or promotion; attribution (CC BY 4.0) required; free limits 10,000 per day. Paid plans exist; prices not found. | The app already credits "Weather data by Open-Meteo.com (CC BY 4.0)". If you ever charge or run ads, buy a plan or drop the widget. |
-| LRCLIB | Lyrics, sent only artist, title and length | No terms of use or commercial-use statement; asks clients to identify themselves with a User-Agent (name, version, homepage or email); no attribution rule found; lyrics may be copyrighted by others; not stated what licence the data has | Our User-Agent is `WindowsDynamicIsland/1.0` with no contact; add a homepage or email. Decide whether showing lyrics is acceptable for a public release. |
+| LRCLIB | Lyrics, sent only artist, title and length | No terms of use or commercial-use statement; asks clients to identify themselves with a User-Agent (name, version, homepage or email); no attribution rule found; lyrics may be copyrighted by others; not stated what licence the data has | User-Agent now sends name, version and the project homepage (not yet committed). Decide whether showing lyrics is acceptable for a public release. |
 | Pinned-site icons | Fetches the site's own icon, no cookies | Each site's own terms | None expected |
 
 Other dependencies: Windows App SDK and Microsoft.Extensions (Microsoft, redistributable; self-contained

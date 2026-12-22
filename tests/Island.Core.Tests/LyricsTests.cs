@@ -68,11 +68,13 @@ public class LyricsTests
     private sealed class Server(Func<Uri, HttpResponseMessage> answer) : HttpMessageHandler
     {
         public List<Uri> Asked { get; } = [];
+        public List<string> Agents { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             Asked.Add(request.RequestUri!);
+            Agents.Add(request.Headers.UserAgent.ToString());
             return Task.FromResult(answer(request.RequestUri!));
         }
     }
@@ -101,6 +103,18 @@ public class LyricsTests
 
         Assert.Equal([new LyricLine(TimeSpan.FromSeconds(1), "x")], again.Lines);
         Assert.Single(server.Asked);
+    }
+
+    [Fact]
+    public async Task Requests_name_the_app_and_its_homepage_but_no_email_address()
+    {
+        var server = new Server(_ => Json(Synced));
+        using var service = new LyricsService(Folder(), server);
+        await service.GetAsync(Query, Now);
+
+        var agent = Assert.Single(server.Agents);
+        Assert.Matches(@"^WindowsDynamicIsland/\S+ \(\+https://github\.com/nishanthpn006/Windows-Dynamic-Island\)$", agent);
+        Assert.DoesNotContain("@", agent);
     }
 
     [Fact]
