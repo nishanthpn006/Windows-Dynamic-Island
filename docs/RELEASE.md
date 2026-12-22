@@ -20,12 +20,27 @@ MSIX installer, x64, self-contained, proprietary licence.
 
 ## Blockers
 
-1. **The self-contained build crashed at startup on this PC.** `Island.App.exe` from the publish folder
-   exited within seconds with exception `0xC0000602` in `CoreMessagingXP.dll`. The crash report names the
-   package `WindowsDynamicIsland_1.0.0.0`, so the identity package registered here for development was
-   applied to it. The most likely cause is a bundled Windows App Runtime clashing with the sparse
-   package's framework dependency, but this is **not confirmed**. It has not been tried on a machine
-   without the dev identity package. Needed: a test on a clean Windows 11 PC or VM.
+1. **Self-contained build: one startup crash fixed, one left on the development PC.**
+   - *Fixed:* publish left out the app's `.xbf` files and `Island.App.pri`, so the window's XAML
+     could not load (`XamlParseException`, `0xC000027B` on the runner). `EnableMsixTooling` in
+     `Island.App.csproj` puts them back.
+   - *Open:* with the dev identity package registered, the self-contained exe still fails fast
+     (`0xC0000602` in the bundled `CoreMessagingXP.dll`). The same publish built without the
+     `<msix>` element in its manifest starts normally on this PC (2026-12-22), so it is the package
+     identity combined with the bundled runtime. A PC without the dev package is not affected; a
+     future packaged (MSIX) release with a self-contained runtime could be, and needs testing.
+
+### Launch test
+
+`.github/workflows/smoke.yml` builds the zip on `windows-latest`, unzips it, launches it for 30 s
+and uploads the report and logs (run locally: `scripts/smoke-test.ps1 -Exe <path>`). Its first run
+found the missing XAML files. The runner is Windows Server, not Windows 11, so read it with these limits:
+- A pass shows the zip starts without the dev package. It does not show it starts on Windows 11,
+  whose system components and installed runtimes differ.
+- A fail may come from the runner itself (no real desktop session or GPU) and needs its log read
+  before blaming the build.
+- It only checks start-up and the window being shown: not notifications, media, tray, display
+  scaling or anything seen on screen.
 2. **No signing certificate.** MSIX must be signed by a certificate Windows trusts, and notifications
    need the package identity. Self-signed certificates only work after the user trusts them
    machine-wide, which is not acceptable for public users.
