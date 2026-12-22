@@ -20,6 +20,7 @@
     <!-- With package identity the runtime comes from the package manifest instead. -->
     <WindowsAppSdkBootstrapAutoInitializeOptions_OnPackageIdentity_NoOp>true</WindowsAppSdkBootstrapAutoInitializeOptions_OnPackageIdentity_NoOp>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>

@@ -38,7 +38,10 @@ public sealed class TrayIcon : IDisposable
         var data = Data();
         data.Flags = Native.NIF_MESSAGE | Native.NIF_ICON | Native.NIF_TIP | Native.NIF_SHOWTIP;
         data.CallbackMessage = CallbackMessage;
-        data.Icon = Native.LoadIcon(0, 32512); // IDI_APPLICATION
+        // 32512 is where the build puts the exe's own icon; the system's generic one is the fallback.
+        int small = Native.GetSystemMetrics(49 /* SM_CXSMICON */);
+        data.Icon = Native.LoadImage(Native.GetModuleHandle(null), 32512, 1 /* IMAGE_ICON */, small, small, 0x8000 /* LR_SHARED */);
+        if (data.Icon == 0) data.Icon = Native.LoadIcon(0, 32512);
         data.Tip = "Dynamic Island";
         Native.Shell_NotifyIcon(Native.NIM_DELETE, ref data); // adding over an existing icon fails
         Added = Native.Shell_NotifyIcon(Native.NIM_ADD, ref data);
