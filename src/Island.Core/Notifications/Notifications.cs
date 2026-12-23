@@ -4,7 +4,7 @@ namespace Island.Core.Notifications;
 
 /// <summary>A notification as the island shows it. Held in memory only; never written or logged.</summary>
 public sealed record NotificationItem(
-    uint Id, string AppName, string Title, string Body, byte[]? Icon = null);
+    uint Id, string AppName, string Title, string Body, byte[]? Icon = null, string? AppId = null);
 
 /// <summary>Which notifications the Communication section lists, told by the sending app's name.</summary>
 public static class MessagingApps
@@ -22,6 +22,33 @@ public static class NotificationRules
     public static bool Allows(string app, Settings.IslandSettings settings) =>
         settings.NotificationExcludedApps?.Any(e => e.Trim().Equals(app, StringComparison.OrdinalIgnoreCase)) != true
         && (settings.CommunicationEnabled || !MessagingApps.Includes(app));
+}
+
+/// <summary>
+/// What a click on a notification does: starts the app that sent it. Windows gives a listener no launch
+/// arguments of a toast, only who sent it, so the app is opened and not a place inside it.
+/// </summary>
+public sealed class NotificationActivation(Func<string, bool> start, TimeProvider? time = null)
+{
+    /// <summary>A double click, or a second click landing on the next card, opens nothing more.</summary>
+    public static readonly TimeSpan RepeatGuard = TimeSpan.FromSeconds(1);
+
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private DateTimeOffset _last = DateTimeOffset.MinValue;
+
+    /// <summary>True when the app was started.</summary>
+    public bool Open(NotificationItem item)
+    {
+        if (!Usable(item.AppId) || _time.GetUtcNow() - _last < RepeatGuard || !start(item.AppId!))
+            return false;
+        _last = _time.GetUtcNow();
+        return true;
+    }
+
+    /// <summary>An application id, not a path climbing elsewhere or an address.</summary>
+    private static bool Usable(string? id) =>
+        !string.IsNullOrWhiteSpace(id) && !id.Contains("..") && !id.Contains("://") && !id.Contains('"')
+        && !id.Any(char.IsControl);
 }
 
 public enum NotificationAccess { Available, Denied, NeedsPackageIdentity, Unsupported }

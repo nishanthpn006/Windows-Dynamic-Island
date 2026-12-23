@@ -37,6 +37,8 @@ public sealed partial class IslandContentView : UserControl
         Media.LayoutChanged += () => Arrange(swapped: true);
         HomeTab.IsChecked = true;
         _backdrop = new ImageBytes(BackdropArt, 6);
+        Recent.OpenRequested += item => NotificationOpenRequested?.Invoke(item);
+        Messages.OpenRequested += item => NotificationOpenRequested?.Invoke(item);
         Recent.DismissRequested += id => _notifications?.Remove(id);
         Recent.ClearRequested += () => _notifications?.Clear();
         Messages.MessagesOnly = true;
@@ -108,6 +110,8 @@ public sealed partial class IslandContentView : UserControl
         Controls.SetLive(false);
         Widgets.SetLive(false);
     }
+
+    public event Action<NotificationItem>? NotificationOpenRequested;
 
     public void Attach(IMediaSessionService media, NotificationQueue notifications)
     {

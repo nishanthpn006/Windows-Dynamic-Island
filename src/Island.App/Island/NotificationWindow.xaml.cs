@@ -28,6 +28,8 @@ public sealed partial class NotificationWindow : Window
     private uint? _shown;
     private bool _visible, _suppressed, _hovered;
 
+    public event Action<NotificationItem>? OpenRequested;
+
     public NotificationWindow(NotificationQueue queue, Func<DisplayInfo?> display, Func<double> clearance)
     {
         (_queue, _display, _clearance) = (queue, display, clearance);
@@ -41,6 +43,7 @@ public sealed partial class NotificationWindow : Window
         };
         Stage.SizeChanged += (_, e) => Stage.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
         Card.DismissRequested += _queue.Dismiss;
+        Card.OpenRequested += item => OpenRequested?.Invoke(item);
         Pill.PointerEntered += (_, _) => Hover(true);
         Pill.PointerExited += (_, _) => Hover(false);
 

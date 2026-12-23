@@ -6,7 +6,7 @@ namespace Island.App;
 /// <summary>
 /// Only with <c>--test-notifications</c>: takes made-up notifications from a file, so the card can be
 /// checked on a real desktop without any Windows notification source. Never reads real ones.
-/// Each appended line is <c>add|id|app|title|body</c> or <c>remove|id</c>.
+/// Each appended line is <c>add|id|app|title|body|appid</c> or <c>remove|id</c>.
 /// </summary>
 internal sealed class TestNotificationSource : INotificationSource
 {
@@ -53,7 +53,7 @@ internal sealed class TestNotificationSource : INotificationSource
             if (parts[0] == "remove")
                 Removed?.Invoke(id);
             else
-                Arrived?.Invoke(new(id, Part(2), Part(3), Part(4)));
+                Arrived?.Invoke(new(id, Part(2), Part(3), Part(4), AppId: Part(5)));
 
             string Part(int i) => i < parts.Length ? parts[i] : "";
         }

@@ -52,6 +52,8 @@ public sealed partial class SettingsWindow : Window
                 + "scripts\\register-identity.ps1 and start the app again.",
         };
         AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.Dark;
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "app.ico"));
+        Platform.Windows.Windowing.WindowAppId.Set(WinRT.Interop.WindowNative.GetWindowHandle(this), "WindowsDynamicIsland.Settings");
         var primary = island.Displays.FirstOrDefault(d => d.IsPrimary);
         double scale = primary?.Scale ?? 1;
         AppWindow.Resize(new((int)(940 * scale), Math.Min((int)(800 * scale), (int)((primary?.Bounds.Height ?? 1080) * 0.9))));

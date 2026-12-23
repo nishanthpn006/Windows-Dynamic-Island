@@ -30,6 +30,8 @@ public sealed partial class NotificationListView : UserControl
 
     public event Action? ClearRequested;
 
+    public event Action<NotificationItem>? OpenRequested;
+
     /// <summary>The ids listed, for clearing just these.</summary>
     public IReadOnlyList<uint> Listed => List.ItemsSource is IEnumerable<NotificationRow> rows ? [.. rows.Select(r => r.Id)] : [];
 
@@ -52,6 +54,8 @@ public sealed partial class NotificationListView : UserControl
     }
 
     private void OnDismiss(object sender, RoutedEventArgs e) => DismissRequested?.Invoke((uint)((Button)sender).Tag);
+
+    private void OnOpen(object sender, ItemClickEventArgs e) => OpenRequested?.Invoke(((NotificationRow)e.ClickedItem).Source);
 
     private void OnClear(object sender, RoutedEventArgs e) => ClearRequested?.Invoke();
 }

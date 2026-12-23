@@ -47,11 +47,8 @@ function Find-Tool($tool) {
 }
 
 # The manifest's pictures are looked up in the build folder.
-Add-Type -AssemblyName System.Drawing
 New-Item -ItemType Directory -Force (Join-Path $AppDir 'Assets') | Out-Null
-$logo = New-Object Drawing.Bitmap 150, 150
-$g = [Drawing.Graphics]::FromImage($logo); $g.Clear([Drawing.Color]::Black); $g.Dispose()
-$logo.Save((Join-Path $AppDir 'Assets\Logo.png')); $logo.Dispose()
+Copy-Item (Join-Path $PSScriptRoot '..\packaging\Assets\*.png') (Join-Path $AppDir 'Assets')
 
 $work = Join-Path $env:TEMP 'island-identity'
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
