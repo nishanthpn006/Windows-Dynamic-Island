@@ -15,6 +15,7 @@
     <SolidColorBrush x:Key="IslandBarBrush" Color="#FFEDECE8" />
     <SolidColorBrush x:Key="IslandInkBrush" Color="#FF161616" />
     <SolidColorBrush x:Key="IslandGoodBrush" Color="#FF30D158" />
+    <SolidColorBrush x:Key="IslandDangerBrush" Color="#FFFF453A" />
     <CornerRadius x:Key="IslandCardRadius">14</CornerRadius>
 
     <!-- One icon of the dock: no label, a dot under the section that is showing. -->

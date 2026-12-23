@@ -256,17 +256,17 @@ public sealed class AudioService : IDisposable
     }
 
     [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-    private class MMDeviceEnumerator;
+    internal class MMDeviceEnumerator;
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct PropertyKey
+    internal struct PropertyKey
     {
         public Guid Format;
         public int Id;
     }
 
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMDeviceEnumerator
+    internal interface IMMDeviceEnumerator
     {
         void EnumAudioEndpoints(int flow, int mask, out IMMDeviceCollection devices);
         void GetDefaultAudioEndpoint(int flow, int role, out IMMDevice device);
@@ -276,7 +276,7 @@ public sealed class AudioService : IDisposable
     }
 
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMDevice
+    internal interface IMMDevice
     {
         void Activate(ref Guid id, int context, nint parameters, [MarshalAs(UnmanagedType.IUnknown)] out object instance);
         void OpenPropertyStore(int access, out IPropertyStore properties);
@@ -284,7 +284,7 @@ public sealed class AudioService : IDisposable
     }
 
     [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMDeviceCollection
+    internal interface IMMDeviceCollection
     {
         void GetCount(out int count);
         void Item(int index, out IMMDevice device);
@@ -311,7 +311,7 @@ public sealed class AudioService : IDisposable
     }
 
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IPropertyStore
+    internal interface IPropertyStore
     {
         void GetCount(out int count);
         void GetAt(int index, out PropertyKey key);
@@ -319,14 +319,14 @@ public sealed class AudioService : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct PropVariant
+    internal struct PropVariant
     {
         public ushort Type, Reserved1, Reserved2, Reserved3;
         public nint Value, Extra;
     }
 
     [ComImport, Guid("7991EEC9-7E89-4D85-8390-6C703CEC60C0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMNotificationClient
+    internal interface IMMNotificationClient
     {
         void OnDeviceStateChanged([MarshalAs(UnmanagedType.LPWStr)] string id, int state);
         void OnDeviceAdded([MarshalAs(UnmanagedType.LPWStr)] string id);

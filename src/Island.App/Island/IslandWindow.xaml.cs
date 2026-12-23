@@ -141,9 +141,7 @@ public sealed partial class IslandWindow : Window
             {
                 // Made when the first one arrives, so that a session without notifications never pays for it.
                 _floating = new NotificationWindow(_notifications, () => DisplayPlacement.Choose(_displays.Displays, _settings),
-                    () => _controller.Expanded
-                        ? _settings.VerticalOffset + Body.ExpandedHeight * _settings.SizePercent / 100.0 + 12
-                        : 0);
+                    () => _callPill is { Showing: true } pill ? pill.Bottom : IslandClearance());
                 _floating.OpenRequested += OpenNotification;
                 _floating.Apply(_settings);
                 _floating.Suppress(_suppressed);
@@ -158,7 +156,10 @@ public sealed partial class IslandWindow : Window
         source.Arrived += item =>
         {
             if (_settings.NotificationsEnabled && NotificationRules.Allows(item.AppName, _settings))
+            {
+                _calls.Announce(item);
                 _notifications.Add(item);
+            }
         };
         source.Removed += _notifications.Remove;
         logger.LogInformation("package identity={Identity}", source is not UnavailableNotificationSource);
@@ -207,12 +208,14 @@ public sealed partial class IslandWindow : Window
             _widgets.Dispose();
             _notifications.Clear();
             _floating?.Close();
+            StopCalls();
             _media.Dispose();
             _words.Dispose();
             CompositionTarget.Rendering -= OnFrame;
         };
 
         ApplySettings(_settings);
+        WatchCalls();
     }
 
     private void OpenNotification(NotificationItem item)
@@ -250,6 +253,7 @@ public sealed partial class IslandWindow : Window
         foreach (var excluded in _notifications.Recent.Where(r => !NotificationRules.Allows(r.Item.AppName, settings)).ToList())
             _notifications.Remove(excluded.Item.Id);
         _floating?.Apply(settings);
+        _callPill?.Apply(settings);
         RefreshBody();
         Apply();
         _controller.LeaveDelay = TimeSpan.FromMilliseconds(Math.Clamp(settings.LeaveDelayMilliseconds, 0, 2000));
@@ -344,6 +348,7 @@ public sealed partial class IslandWindow : Window
 
         _suppressed = hide;
         _floating?.Suppress(hide);
+        _callPill?.Suppress(hide);
         _logger.LogInformation("hidden={Hidden}", hide);
         if (hide)
         {
@@ -368,6 +373,7 @@ public sealed partial class IslandWindow : Window
     private void KeepOnTop()
     {
         _floating?.KeepOnTop();
+        _callPill?.KeepOnTop();
         if (!_shown || _suppressed)
             return;
         if (!_window.IsTopmost)
@@ -508,6 +514,7 @@ public sealed partial class IslandWindow : Window
             _height.Snap(Body.ExpandedHeight);
             _width.Snap(Body.ExpandedWidth);
         }
+        _callPill?.Place();
         _floating?.Reposition();
         _animator.SetTarget(expanded, reduced);
         Body.SetState(expanded, _suppressed, reduced);
