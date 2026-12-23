@@ -36,6 +36,7 @@ internal static class Native
     public static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] devices, uint count, uint size);
     [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(nint hwnd);
+    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId);
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
     public static extern bool SystemParametersInfo(uint action, uint param, out int value, uint flags);
     [DllImport("comctl32.dll")]

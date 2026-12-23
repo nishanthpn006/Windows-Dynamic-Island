@@ -18,6 +18,7 @@ public sealed class NotificationRow(RecentNotification recent, bool preview, Dat
     private NotificationItem Item => recent.Item;
 
     public uint Id => Item.Id;
+    public NotificationItem Source => Item;
     private string App => Item.AppName.Length > 0 ? Item.AppName : "Notification";
     public string Title => !preview || Item.Title.Length == 0 ? App : Item.Title;
     public string Body => !preview ? "New notification" : Item.Body.Length == 0 ? App

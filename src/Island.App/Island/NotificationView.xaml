@@ -5,12 +5,20 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- One row, the height of the floating pill. -->
     <Grid Height="64" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite">
-        <Grid Padding="14,0,14,0" ColumnSpacing="12">
+        <Grid Padding="8,0,14,0" ColumnSpacing="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <!-- Everything but the dismiss button opens the sending app. -->
+            <Button x:Name="Open" Height="52" Padding="6,0" CornerRadius="26" BorderThickness="0"
+                    Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    Click="OnOpen">
+            <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Grid Width="36" Height="36" VerticalAlignment="Center">
                 <Border x:Name="Fallback" CornerRadius="10">
@@ -39,7 +47,9 @@
                                TextTrimming="CharacterEllipsis" />
                 </Grid>
             </StackPanel>
-            <Button x:Name="Dismiss" Grid.Column="3" Width="30" Height="30" Padding="0" CornerRadius="15"
+            </Grid>
+            </Button>
+            <Button x:Name="Dismiss" Grid.Column="1" Width="30" Height="30" Padding="0" CornerRadius="15"
                     Background="#2AFF6B5E" BorderThickness="0"
                     AutomationProperties.Name="Dismiss notification" Click="OnDismiss">
                 <FontIcon Glyph="&#xE711;" FontSize="11" />

@@ -131,6 +131,15 @@ public sealed class WindowsNotificationSource(DispatcherQueue queue, ILogger log
     {
         string app = "", title = "", body = "";
         byte[]? icon = null;
+        string? appId = null;
+        try
+        {
+            appId = notification.AppInfo.AppUserModelId;
+        }
+        catch (Exception e)
+        {
+            logger.LogDebug(e, "A notification has no application id");
+        }
         try
         {
             var info = notification.AppInfo.DisplayInfo;
@@ -155,7 +164,7 @@ public sealed class WindowsNotificationSource(DispatcherQueue queue, ILogger log
         {
             logger.LogDebug(e, "A notification has no readable text");
         }
-        return new NotificationItem(notification.Id, app, title, body, icon);
+        return new NotificationItem(notification.Id, app, title, body, icon, appId);
     }
 
     private static async Task<byte[]?> IconAsync(RandomAccessStreamReference? reference)

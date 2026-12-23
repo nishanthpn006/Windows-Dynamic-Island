@@ -4,6 +4,7 @@ using Island.Core;
 using Island.Core.Links;
 using Island.Core.Media;
 using Island.Core.Notifications;
+using Island.Platform.Windows.Notifications;
 using Island.Core.Animation;
 using Island.Core.Display;
 using Island.Core.Layout;
@@ -43,6 +44,7 @@ public sealed partial class IslandWindow : Window
     private readonly INotificationSource _source;
     private readonly NotificationQueue _notifications;
     private NotificationWindow? _floating;
+    private readonly NotificationActivation _activation;
     private uint? _announced;
     private readonly Coordinator _coordinator;
     private readonly ClipboardFeature _clipboard;
@@ -93,6 +95,7 @@ public sealed partial class IslandWindow : Window
 
         _media = new MediaSessionService(DispatcherQueue, logger);
         _notifications = new NotificationQueue(new DispatcherDelayScheduler(DispatcherQueue));
+        _activation = new NotificationActivation(id => AppLauncher.Start(id, logger));
         var mediaPeek = new DispatcherDelayScheduler(DispatcherQueue);
         _coordinator = new Coordinator(_controller, mediaPeek, PointerInside);
         Body.Attach(_media, _notifications);
@@ -124,6 +127,7 @@ public sealed partial class IslandWindow : Window
         Body.SettingsRequested += () => SettingsRequested?.Invoke();
         _widgets = new WidgetsFeature(data.Path, logger, DispatcherQueue);
         Body.Attach(_widgets);
+        Body.NotificationOpenRequested += OpenNotification;
         _media.Changed += () =>
         {
             Body.Refresh(_settings); // first, so an opening island already holds the new content
@@ -140,6 +144,7 @@ public sealed partial class IslandWindow : Window
                     () => _controller.Expanded
                         ? _settings.VerticalOffset + Body.ExpandedHeight * _settings.SizePercent / 100.0 + 12
                         : 0);
+                _floating.OpenRequested += OpenNotification;
                 _floating.Apply(_settings);
                 _floating.Suppress(_suppressed);
             }
@@ -208,6 +213,16 @@ public sealed partial class IslandWindow : Window
         };
 
         ApplySettings(_settings);
+    }
+
+    private void OpenNotification(NotificationItem item)
+    {
+        if (!_activation.Open(item))
+            return; // nothing to start: the card stays as it is
+        if (_notifications.Current?.Id == item.Id)
+            _notifications.Dismiss();
+        if (_controller.Expanded)
+            _controller.Send(IslandInput.Dismiss);
     }
 
     public void ShowIsland()

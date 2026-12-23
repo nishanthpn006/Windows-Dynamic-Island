@@ -10,6 +10,7 @@
         </Grid.RowDefinitions>
 
         <ListView x:Name="List" ItemContainerStyle="{StaticResource CardRow}" SelectionMode="None"
+                  IsItemClickEnabled="True" ItemClick="OnOpen"
                   AutomationProperties.Name="Recent notifications">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="local:NotificationRow">
