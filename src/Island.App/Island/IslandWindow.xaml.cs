@@ -321,6 +321,7 @@ public sealed partial class IslandWindow : Window
     {
         var box = Body.NoteBox;
         HoldWhileTyping(box);
+        ReleaseWhenIdle(box);
         if (notes.Load() is not { } saved)
         {
             _logger.LogError("The note could not be read; it is left as it is");
@@ -353,6 +354,43 @@ public sealed partial class IslandWindow : Window
         box.TextChanged += (_, _) => { pause.Stop(); pause.Start(); };
         box.LostFocus += (_, _) => Save();
         Closed += (_, _) => Save();
+    }
+
+    /// <summary>A note is left and come back to: once the pointer is away and typing has stopped, let go.</summary>
+    private void ReleaseWhenIdle(Microsoft.UI.Xaml.Controls.TextBox box)
+    {
+        var idle = DispatcherQueue.CreateTimer();
+        idle.Interval = TimeSpan.FromSeconds(4);
+        idle.Tick += (_, _) =>
+        {
+            if (PointerInside())
+                return;
+            idle.Stop();
+            Release(HoldReason.Typing); // closing gives the keyboard back; a hotkey pin stays
+        };
+
+        void Restart()
+        {
+            idle.Stop();
+            idle.Start();
+        }
+
+        box.GotFocus += (_, _) => Restart();
+        box.LostFocus += (_, _) => idle.Stop();
+        box.SelectionChanged += (_, _) => // typing and moving the cursor both land here
+        {
+            if (box.FocusState != FocusState.Unfocused)
+            {
+                Hold(HoldReason.Typing); // back to a box that never lost focus
+                Restart();
+            }
+        };
+        // TextBox marks its own presses handled.
+        box.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) =>
+        {
+            Hold(HoldReason.Typing);
+            Restart();
+        }), true);
     }
 
     /// <summary>The island never takes the keyboard by itself; clicking a text box asks for it.</summary>
@@ -462,13 +500,6 @@ public sealed partial class IslandWindow : Window
         _settings.SizePercent / 100.0);
 
     private void UpdateRegion() => _window.SetInteractiveRegion(CurrentRegion());
-
-    private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
-    {
-        // Buttons mark their own presses handled, so this is only the island's background.
-        if (e.GetCurrentPoint(Pill).Properties.IsLeftButtonPressed)
-            _controller.Send(IslandInput.TogglePin);
-    }
 
     private void OnKeyDown(object sender, KeyRoutedEventArgs e)
     {
