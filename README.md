@@ -20,7 +20,7 @@ as a small black pill and expands when you point at it.
 - The pause before closing, the size of the area to point at, and hover itself
   can be changed in Settings
 - Does not take focus on launch or on hover
-- Click to pin, keyboard toggle, and reduced motion
+- Keyboard toggle, and reduced motion
 - Repositions when the display arrangement or scaling changes, or on resume
 - Hides while another program is fullscreen on its monitor
 - Tray icon (Settings, Hide/Show, Quit)
@@ -111,8 +111,8 @@ Open **Settings** from the tray icon to change the mode, theme, monitor,
 offsets, fullscreen hiding and motion. Changes apply at once and are kept in
 `%LOCALAPPDATA%\WindowsDynamicIsland\settings.json`.
 
-Point at the pill to expand it. Click it to pin it open, and click again to
-unpin. **Ctrl+Alt+I** opens or closes it from the keyboard; **Esc** closes it
+Point at the pill to expand it; it closes when the pointer leaves.
+**Ctrl+Alt+I** opens it pinned or closes it; **Esc** closes it
 while it has the keyboard. **Quit** is in the tray menu, and in the expanded
 view when nothing is playing.
 
