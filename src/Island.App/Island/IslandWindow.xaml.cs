@@ -45,6 +45,7 @@ public sealed partial class IslandWindow : Window
     private readonly INotificationSource _source;
     private readonly NotificationQueue _notifications;
     private NotificationWindow? _floating;
+    private NotificationWindow? _powerPill;
     private readonly NotificationActivation _activation;
     private uint? _announced;
     private readonly Coordinator _coordinator;
@@ -154,7 +155,9 @@ public sealed partial class IslandWindow : Window
                 _controller.Send(IslandInput.Dismiss);
             _announced = current;
             _floating?.Update();
+            _powerPill?.Reposition(); // it sits below a notification
         };
+        WatchPower();
         source.Arrived += item =>
         {
             if (_settings.NotificationsEnabled && NotificationRules.Allows(item.AppName, _settings))
@@ -210,6 +213,7 @@ public sealed partial class IslandWindow : Window
             _widgets.Dispose();
             _notifications.Clear();
             _floating?.Close();
+            _powerPill?.Close();
             StopCalls();
             _media.Dispose();
             _words.Dispose();
@@ -255,6 +259,7 @@ public sealed partial class IslandWindow : Window
         foreach (var excluded in _notifications.Recent.Where(r => !NotificationRules.Allows(r.Item.AppName, settings)).ToList())
             _notifications.Remove(excluded.Item.Id);
         _floating?.Apply(settings);
+        _powerPill?.Apply(settings with { NotificationPreviews = true });
         _callPill?.Apply(settings);
         RefreshBody();
         Apply();
@@ -427,6 +432,7 @@ public sealed partial class IslandWindow : Window
 
         _suppressed = hide;
         _floating?.Suppress(hide);
+        _powerPill?.Suppress(hide);
         _callPill?.Suppress(hide);
         _logger.LogInformation("hidden={Hidden}", hide);
         if (hide)
@@ -452,6 +458,7 @@ public sealed partial class IslandWindow : Window
     private void KeepOnTop()
     {
         _floating?.KeepOnTop();
+        _powerPill?.KeepOnTop();
         _callPill?.KeepOnTop();
         if (!_shown || _suppressed)
             return;
@@ -588,6 +595,7 @@ public sealed partial class IslandWindow : Window
         }
         _callPill?.Place();
         _floating?.Reposition();
+        _powerPill?.Reposition();
         _animator.SetTarget(expanded, reduced);
         Body.SetState(expanded, _suppressed, reduced);
         if (expanded)
