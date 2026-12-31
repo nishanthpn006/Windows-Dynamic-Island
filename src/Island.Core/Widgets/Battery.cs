@@ -10,6 +10,18 @@ public static class Battery
     public static bool IsLow(BatteryReading? reading) =>
         reading is { Present: true, OnExternalPower: false, Percent: <= LowPercent };
 
+    /// <summary>What to pop up when the battery goes from one reading to the next, or nothing.</summary>
+    public static string? Alert(BatteryReading? before, BatteryReading? now)
+    {
+        if (now is not { Present: true, PowerSourceKnown: true, Percent: { } percent })
+            return null;
+        if (now.OnExternalPower)
+            return before is { Present: true, PowerSourceKnown: true, OnExternalPower: false }
+                ? $"{(now.Charging ? "Charging" : "Plugged in")} · {percent}%"
+                : null;
+        return IsLow(now) && !IsLow(before) ? $"Low battery · {percent}%" : null;
+    }
+
     public static string Describe(BatteryReading reading) =>
         !reading.Present ? "No battery"
         : reading.Charging ? "Charging"

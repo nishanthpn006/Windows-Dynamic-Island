@@ -62,6 +62,7 @@ public sealed partial class IslandWindow
             _callPill.Tick(DateTimeOffset.UtcNow);
         }
         _floating?.Reposition();
+        _powerPill?.Reposition();
     }
 
     /// <summary>How far down an open island reaches, in DIPs; nothing when it is closed.</summary>

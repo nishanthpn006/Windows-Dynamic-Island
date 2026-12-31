@@ -4,7 +4,8 @@ namespace Island.Core.Notifications;
 
 /// <summary>A notification as the island shows it. Held in memory only; never written or logged.</summary>
 public sealed record NotificationItem(
-    uint Id, string AppName, string Title, string Body, byte[]? Icon = null, string? AppId = null);
+    uint Id, string AppName, string Title, string Body, byte[]? Icon = null, string? AppId = null,
+    string? Glyph = null); // shown when there is no icon; a bell by default
 
 /// <summary>Which notifications the Communication section lists, told by the sending app's name.</summary>
 public static class MessagingApps

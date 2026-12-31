@@ -28,7 +28,7 @@
                             <GradientStop Color="#FFA93B52" Offset="1" />
                         </LinearGradientBrush>
                     </Border.Background>
-                    <FontIcon Glyph="&#xEA8F;" FontSize="16" />
+                    <FontIcon x:Name="FallbackGlyph" Glyph="&#xEA8F;" FontSize="16" />
                 </Border>
                 <Image x:Name="Icon" Stretch="Uniform" />
             </Grid>

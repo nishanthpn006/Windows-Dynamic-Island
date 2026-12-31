@@ -32,6 +32,7 @@ public sealed partial class NotificationView : UserControl
         BodyText.Text = preview && item.Body.Length > 0 ? " · " + item.Body.ReplaceLineEndings(" ") : "";
         AutomationProperties.SetName(Open, $"Open {AppText.Text}: {TitleText.Text}");
         _icon.Show(item.Icon);
+        FallbackGlyph.Glyph = item.Glyph ?? "\uEA8F";
         Fallback.Visibility = item.Icon is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
