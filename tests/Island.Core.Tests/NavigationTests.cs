@@ -14,7 +14,7 @@ public sealed class NavigationTests : IDisposable
     public void The_tabs_follow_the_order_of_the_icons() =>
         Assert.Equal(
             ["Home", "Websites", "Notifications", "Communication", "Files",
-             "Clipboard", "Widgets", "Controls", "Shortcuts", "Audio"],
+             "Clipboard", "Notes", "Widgets", "Controls", "Shortcuts", "Audio"],
             Enum.GetNames<IslandTab>());
 
     [Fact]

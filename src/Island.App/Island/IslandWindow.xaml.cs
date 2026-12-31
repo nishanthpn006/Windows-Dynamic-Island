@@ -1,3 +1,4 @@
+using Island.Core.Notes;
 using Island.Core.Weather;
 using System.Diagnostics;
 using Island.Core;
@@ -105,6 +106,7 @@ public sealed partial class IslandWindow : Window
         Body.Clipboard.TurnOnRequested += TurnOnClipboard;
         Body.HeightChanged += OnHeightChanged;
         HoldWhileTyping(Body.Clipboard.SearchBox);
+        AttachNote(new NoteStore(data.Path));
         _shelf = new ShelfFeature(data.Path, logger);
         Body.Shelf.Attach(_shelf);
         Body.Shelf.AddRequested += PickFiles;
@@ -312,6 +314,45 @@ public sealed partial class IslandWindow : Window
         {
             _logger.LogError(e, "Settings could not be saved");
         }
+    }
+
+    /// <summary>Saves shortly after typing pauses, and again on leaving the box or quitting.</summary>
+    private void AttachNote(NoteStore notes)
+    {
+        var box = Body.NoteBox;
+        HoldWhileTyping(box);
+        if (notes.Load() is not { } saved)
+        {
+            _logger.LogError("The note could not be read; it is left as it is");
+            (box.IsReadOnly, box.PlaceholderText) = (true, "Your note could not be opened. Restart the island.");
+            return;
+        }
+
+        box.Text = saved;
+        var pause = DispatcherQueue.CreateTimer();
+        pause.Interval = TimeSpan.FromMilliseconds(500);
+        pause.IsRepeating = false;
+
+        void Save()
+        {
+            pause.Stop();
+            if (box.Text == saved)
+                return;
+            try
+            {
+                notes.Save(box.Text);
+                saved = box.Text;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogError(e, "The note could not be saved");
+            }
+        }
+
+        pause.Tick += (_, _) => Save();
+        box.TextChanged += (_, _) => { pause.Stop(); pause.Start(); };
+        box.LostFocus += (_, _) => Save();
+        Closed += (_, _) => Save();
     }
 
     /// <summary>The island never takes the keyboard by itself; clicking a text box asks for it.</summary>
