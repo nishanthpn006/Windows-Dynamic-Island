@@ -75,6 +75,7 @@ public sealed partial class IslandContentView : UserControl
         : _tabs.Shown == IslandTab.Audio ? Sound.DefaultFocus
         : _tabs.Shown == IslandTab.Clipboard ? Clips.DefaultFocus
         : _tabs.Shown == IslandTab.Files ? Files.DefaultFocus
+        : _tabs.Shown == IslandTab.Notes ? Note
         : _tabs.Shown == IslandTab.Controls ? Controls.DefaultFocus
         : _tabs.Shown == IslandTab.Widgets ? Widgets.DefaultFocus
         : _content == IslandContent.Media ? Media.DefaultFocus
@@ -87,6 +88,8 @@ public sealed partial class IslandContentView : UserControl
     public ClipboardView Clipboard => Clips;
 
     public ShelfView Shelf => Files;
+
+    public TextBox NoteBox => Note;
 
     public WebsitesView Websites => Sites;
 
@@ -199,6 +202,7 @@ public sealed partial class IslandContentView : UserControl
         Media.Visibility = Visible(home && _content == IslandContent.Media);
         Clips.Visibility = Visible(tab == IslandTab.Clipboard);
         Files.Visibility = Visible(tab == IslandTab.Files);
+        Note.Visibility = Visible(tab == IslandTab.Notes);
         Controls.Visibility = Visible(tab == IslandTab.Controls);
         Widgets.Visibility = Visible(tab == IslandTab.Widgets);
         Sites.Visibility = Visible(tab == IslandTab.Websites);
@@ -217,6 +221,7 @@ public sealed partial class IslandContentView : UserControl
         HomeTab.IsChecked = home;
         ClipboardTab.IsChecked = tab == IslandTab.Clipboard;
         FilesTab.IsChecked = tab == IslandTab.Files;
+        NotesTab.IsChecked = tab == IslandTab.Notes;
         ControlsTab.IsChecked = tab == IslandTab.Controls;
         WidgetsTab.IsChecked = tab == IslandTab.Widgets;
         NotificationsTab.IsChecked = tab == IslandTab.Notifications;

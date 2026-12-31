@@ -77,6 +77,10 @@
                               AutomationProperties.Name="Clipboard" ToolTipService.ToolTip="Clipboard" ToolTipService.Placement="Bottom">
                     <FontIcon Glyph="&#xE77F;" FontSize="14" />
                 </ToggleButton>
+                <ToggleButton x:Name="NotesTab" Style="{StaticResource DockButton}" Tag="Notes" Click="OnTab"
+                              AutomationProperties.Name="Notes" ToolTipService.ToolTip="Notes" ToolTipService.Placement="Bottom">
+                    <FontIcon Glyph="&#xE70B;" FontSize="14" />
+                </ToggleButton>
                 <ToggleButton x:Name="WidgetsTab" Style="{StaticResource DockButton}" Tag="Widgets" Click="OnTab"
                               AutomationProperties.Name="Widgets" ToolTipService.ToolTip="Widgets" ToolTipService.Placement="Bottom">
                     <FontIcon Glyph="&#xF0E2;" FontSize="14" />
@@ -121,6 +125,9 @@
                 <local:MediaView x:Name="Media" Visibility="Collapsed" />
                 <local:ClipboardView x:Name="Clips" Visibility="Collapsed" />
                 <local:ShelfView x:Name="Files" Visibility="Collapsed" />
+                <TextBox x:Name="Note" Visibility="Collapsed" Margin="14,8,14,12" Padding="12,8" CornerRadius="14" FontSize="13"
+                         AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         PlaceholderText="Type a note. It saves by itself." AutomationProperties.Name="Notes" />
                 <local:ControlsView x:Name="Controls" Visibility="Collapsed" />
                 <local:WidgetsView x:Name="Widgets" Visibility="Collapsed" />
                 <local:NotificationListView x:Name="Recent" Visibility="Collapsed" />
